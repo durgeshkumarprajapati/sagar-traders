@@ -69,7 +69,7 @@ export const legal: Record<LegalSlug, Doc> = {
     en: [
       ["What we collect", "Your name, mobile number, site address, orders, ratings and, if you give them, your email and GSTIN. The supplier may add a photo of the delivery or the weighbridge slip. If you turn on notifications, we store the address your browser gives us for sending them."],
       ["What we do not collect", "We never see or store your card number, UPI PIN or bank password. Razorpay handles payments."],
-      ["Who sees it", "The supplier you order from sees the name, mobile number and address for that order. Razorpay receives the details needed for your payment. WhatsApp delivers your invoice. We do not sell your information."],
+      ["Who sees it", "The supplier you order from sees the name, mobile number and address for that order. Razorpay receives the details needed for your payment. WhatsApp delivers your invoice. If you forget your password, Twilio receives your mobile number to send the code by SMS. We do not sell your information."],
       ["How long we keep it", "We keep order and invoice records for as long as tax law requires. Notifications are deleted after 90 days."],
       ["Cookies", "We use cookies only to keep you signed in and to remember your language. Your cart is stored on your own device."],
       ["Your choices", "You can correct your name in the app and turn off notifications at any time. To get a copy of your information, correct it or delete your account, call {phone}."],
@@ -77,7 +77,7 @@ export const legal: Record<LegalSlug, Doc> = {
     hi: [
       ["हम क्या लेते हैं", "आपका नाम, मोबाइल नंबर, साइट का पता, ऑर्डर, रेटिंग और अगर आप दें तो ईमेल और GSTIN। सप्लायर डिलीवरी या धर्मकाँटा पर्ची की फ़ोटो जोड़ सकता है। नोटिफिकेशन चालू करने पर हम उन्हें भेजने के लिए आपके ब्राउज़र का दिया पता रखते हैं।"],
       ["हम क्या नहीं लेते", "हम आपका कार्ड नंबर, UPI PIN या बैंक पासवर्ड न देखते हैं, न रखते हैं। भुगतान Razorpay संभालता है।"],
-      ["यह किसे दिखता है", "जिस सप्लायर से आप ऑर्डर करते हैं उसे उस ऑर्डर का नाम, मोबाइल नंबर और पता दिखता है। Razorpay को भुगतान के लिए ज़रूरी जानकारी जाती है। WhatsApp आपका बिल पहुँचाता है। हम आपकी जानकारी नहीं बेचते।"],
+      ["यह किसे दिखता है", "जिस सप्लायर से आप ऑर्डर करते हैं उसे उस ऑर्डर का नाम, मोबाइल नंबर और पता दिखता है। Razorpay को भुगतान के लिए ज़रूरी जानकारी जाती है। WhatsApp आपका बिल पहुँचाता है। पासवर्ड भूलने पर SMS से कोड भेजने के लिए आपका मोबाइल नंबर Twilio को जाता है। हम आपकी जानकारी नहीं बेचते।"],
       ["कितने समय तक रखते हैं", "ऑर्डर और बिल का रिकॉर्ड टैक्स कानून के अनुसार ज़रूरी समय तक रखते हैं। सूचनाएँ 90 दिन बाद मिटा दी जाती हैं।"],
       ["कुकी", "कुकी सिर्फ़ आपको साइन इन रखने और भाषा याद रखने के लिए हैं। कार्ट आपके अपने फ़ोन में रहती है।"],
       ["आपके विकल्प", "आप ऐप में नाम ठीक कर सकते हैं और नोटिफिकेशन कभी भी बंद कर सकते हैं। अपनी जानकारी की कॉपी पाने, उसे ठीक कराने या खाता हटवाने के लिए {phone} पर कॉल करें।"],

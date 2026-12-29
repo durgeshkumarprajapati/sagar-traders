@@ -6,7 +6,7 @@ import { ActionForm, Field, Submit } from "./form";
 import { useT } from "./i18n";
 
 const phone = { name: "phone", type: "tel", inputMode: "tel", autoComplete: "tel-national", placeholder: "98765 43210" } as const;
-const Code = () => { const { t } = useT(); return <Field name="code" label={t("f_code")} hint={t("code_hint")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />; };
+const Code = ({ sms }: { sms?: boolean }) => { const { t } = useT(); return <Field name="code" label={t("f_code")} hint={t(sms ? "code_hint_sms" : "code_hint")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />; };
 
 export function LoginForm({ next, codes }: { next: string; codes: boolean }) {
   const { t } = useT(), [byCode, setByCode] = useState(codes), [sent, setSent] = useState(false);
@@ -48,13 +48,14 @@ export function SignupForm({ next }: { next: string }) {
     </ActionForm>
   );
 }
-export function ResetForm() {
+export function ResetForm({ sms }: { sms: boolean }) {
   const { t } = useT(), [code, setCode] = useState(false);
   return (
     <ActionForm action={resetPassword} onDone={(d) => (d as { needCode?: boolean })?.needCode && setCode(true)}>
-      <Field {...phone} label={t("f_phone")} />
-      {code && <><Code /><Field name="password" type="password" label={t("f_new_password")} hint={t("password_hint")} autoComplete="new-password" /></>}
+      <Field {...phone} label={t("f_phone")} hint={code ? undefined : t(sms ? "reset_help_sms" : "reset_help_wa")} />
+      {code && <><Code sms={sms} /><Field name="password" type="password" label={t("f_new_password")} hint={t("password_hint")} autoComplete="new-password" /></>}
       <Submit className="btn btn-main w-full">{t(code ? "change_password" : "send_code")}</Submit>
+      {code && <button type="button" className="btn w-full" onClick={() => setCode(false)}>{t("new_code")}</button>}
     </ActionForm>
   );
 }

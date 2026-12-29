@@ -31,6 +31,12 @@ export const env = {
     get privateKey() { return opt("VAPID_PRIVATE_KEY"); },
     get subject() { return opt("VAPID_SUBJECT") || "mailto:admin@example.com"; },
   },
+  twilio: {
+    get sid() { return opt("TWILIO_ACCOUNT_SID"); },
+    get token() { return opt("TWILIO_AUTH_TOKEN"); },
+    get service() { return opt("TWILIO_VERIFY_SERVICE_SID"); },
+    get base() { return opt("TWILIO_API_BASE") || "https://verify.twilio.com"; }, // overridden only by the test suite
+  },
   whatsapp: {
     get token() { return opt("WHATSAPP_TOKEN"); },
     get phoneId() { return opt("WHATSAPP_PHONE_NUMBER_ID"); },
@@ -45,6 +51,7 @@ export const live = {
   razorpayTest: () => env.razorpay.keyId.startsWith("rzp_test_"),
   webhook: () => !!env.razorpay.webhookSecret,
   push: () => !!(env.vapid.publicKey && env.vapid.privateKey),
+  sms: () => !!(env.twilio.sid && env.twilio.token && env.twilio.service),
   whatsapp: () => !!(env.whatsapp.token && env.whatsapp.phoneId),
   cron: () => !!env.cronSecret,
 };

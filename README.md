@@ -38,6 +38,12 @@ The app refuses invalid numbers, because a tax invoice with a wrong GSTIN is not
 
 Notifications need https (or localhost). On iPhone the app must first be added to the Home Screen.
 
+## Forgot password by SMS
+
+Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` (Twilio Console > Verify > Services). "Forgot password" then sends its code by SMS.
+Sign-up and sign-in do not change. On a Twilio trial, only the numbers verified in your Twilio account receive codes. Everyone else is asked to call.
+Without these values the app uses WhatsApp if that is connected, and otherwise shows the phone number to call.
+
 ## WhatsApp invoices
 
 Until this is connected, each delivered order has buttons that open WhatsApp with the invoice link ready to send.

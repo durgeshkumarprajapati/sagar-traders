@@ -8,6 +8,7 @@ import { env, live } from "@/lib/env";
 import { f, limit, parse, safe } from "@/lib/action";
 import { cleanPhone } from "@/lib/format";
 import { getLocale, getT } from "@/lib/locale";
+import { checkSmsCode, sendSmsCode } from "@/lib/sms";
 import { sendCode } from "@/lib/whatsapp";
 import type { ActionResult, Locale, Profile } from "@/lib/types";
 
@@ -21,6 +22,13 @@ async function issueCode(phone: string, purpose: Purpose, locale: Locale) {
   const code = String(randomInt(100000, 1000000));
   await run(db().from("otps").upsert({ phone, purpose, code_hash: hash(phone, code), attempts: 0, expires_at: new Date(Date.now() + 10 * 60e3).toISOString() }));
   try { await sendCode(phone, code, locale); } catch (e) { console.error("Code not sent", e); throw new AppError("CODE_NOT_SENT"); }
+}
+/** Forgotten passwords use SMS when Twilio is set up, otherwise WhatsApp. */
+async function issueResetCode(phone: string, locale: Locale) {
+  if (!live.sms()) return issueCode(phone, "reset", locale);
+  await limit("code", 4, 3600, phone);
+  await limit("code-ip", 15, 3600);
+  await sendSmsCode(phone);
 }
 async function checkCode(phone: string, purpose: Purpose, code: string) {
   if (!(await rpc<boolean>("verify_otp", { p_phone: phone, p_purpose: purpose, p_hash: hash(phone, code) }))) throw new AppError("BAD_CODE");
@@ -101,20 +109,22 @@ export async function loginWithCode(fd: FormData): Promise<ActionResult> {
   });
 }
 
+/** Clients, suppliers and the admin: a code to the registered mobile number, then a new password. */
 export async function resetPassword(fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     const { t } = await getT();
-    if (!live.whatsapp()) throw new AppError("RESET_BY_PHONE");
+    if (!live.sms() && !live.whatsapp()) throw new AppError("RESET_BY_PHONE");
     const { phone } = parse(z.object({ phone: f.phone }), fd);
     const p = await run<Profile | null>(db().from("profiles").select("*").eq("phone", phone).eq("is_active", true).maybeSingle());
     const code = String(fd.get("code") ?? "").trim();
     if (!code) {
-      if (p) await issueCode(phone, "reset", p.locale);
-      return { ok: true, message: t("code_sent"), data: { needCode: true } }; // same answer whether or not the number exists
+      if (p) await issueResetCode(phone, p.locale);
+      return { ok: true, message: t(live.sms() ? "code_sent_sms" : "code_sent"), data: { needCode: true } }; // same answer whether or not the number exists
     }
     const v = parse(z.object({ password: f.password }), fd);
     if (!p) throw new AppError("BAD_CODE");
-    await checkCode(phone, "reset", code);
+    await limit("code-try", 30, 3600);
+    if (live.sms()) await checkSmsCode(phone, code); else await checkCode(phone, "reset", code);
     const { error } = await db().auth.admin.updateUserById(p.id, { password: v.password });
     if (error) throw error;
     return { ok: true, redirect: "/login", message: t("password_changed") };
