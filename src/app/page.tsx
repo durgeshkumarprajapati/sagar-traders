@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { RateBoard } from "@/components/rate-board";
+import { SearchBox } from "@/components/search-box";
+import { RatePrompt } from "@/components/rate-prompt";
+import { MaterialArt } from "@/components/icons";
+import { Empty } from "@/components/ui";
+import { getProfile, homeFor } from "@/lib/auth";
+import { rpc } from "@/lib/db";
+import { dateOnly } from "@/lib/format";
+import { pick } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
+import { getCategories, getSettings } from "@/lib/settings";
+import type { MaterialHit } from "@/lib/types";
+
+export default async function Home() {
+  const me = await getProfile();
+  if (me && me.role !== "customer") redirect(homeFor(me.role));
+  const [{ t, l }, hits, cats, s] = await Promise.all([getT(), rpc<MaterialHit[]>("search_materials", { p_query: "", p_limit: 8 }), getCategories(), getSettings()]);
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
+      {me && <RatePrompt customerId={me.id} t={t} l={l} />}
+      <div className="grid gap-8 lg:grid-cols-[5fr_6fr] lg:gap-12">
+        <section>
+          <h1 className="max-w-[16ch]">{t("home_title")}</h1>
+          <p className="mt-3 mb-5 max-w-[46ch] text-lg">{t("home_text")}</p>
+          <SearchBox t={t} />
+          <ul className="mt-6 grid grid-cols-3 gap-2">
+            {cats.map((c) => <li key={c.id}><Link href={`/search?c=${c.slug}`} className="flex h-full flex-col items-center gap-1 rounded-md bg-board p-2.5 text-center leading-tight font-semibold hover:bg-lift"><MaterialArt slug={c.slug} className="size-11 bg-transparent" />{pick(l, c.name_en, c.name_hi)}</Link></li>)}
+          </ul>
+        </section>
+        <section>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4"><h2>{t("todays_rates")}</h2><span className="num">{dateOnly(new Date().toISOString(), l)}</span></div>
+          {hits.length ? <><RateBoard hits={hits} t={t} l={l} /><Link href="/search" className="btn mt-4">{t("see_all_materials")}</Link></> : <Empty text={t("no_materials_yet")} />}
+        </section>
+      </div>
+      <section className="mt-10 grid gap-6 border-t border-line pt-7 md:grid-cols-3">
+        <div><h3>{t("why_compare")}</h3><p className="mt-1">{t("why_compare_text")}</p></div>
+        <div><h3>{t("why_pay")}</h3><p className="mt-1">{t("why_pay_text", { p: s.cod_min_percent })}</p></div>
+        <div><h3>{t("why_area")}</h3><p className="mt-1">{t("why_area_text", { area: pick(l, s.service_area_en, s.service_area_hi) })}</p></div>
+      </section>
+    </div>
+  );
+}

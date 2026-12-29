@@ -1,0 +1,279 @@
+/** Business rules in the database. Needs a scratch Postgres: PGURL=postgres://postgres@localhost:5432 npm test */
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+
+const url = process.env.PGURL;
+describe.skipIf(!url)("database rules", () => {
+  let pool: pg.Pool, client: string, other: string, admin: string, driver: string, sup: string, cement: string;
+  const one = async <T = Record<string, unknown>>(sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0] as T;
+  const user = async (role: string, phone: string, supplier: string | null = null) => {
+    const { id } = await one<{ id: string }>("insert into auth.users default values returning id");
+    await pool.query("insert into profiles (id, role, full_name, phone, supplier_id) values ($1,$2,$2,$3,$4)", [id, role, phone, supplier]);
+    return id;
+  };
+  // 20 bags x 286 + 300 delivery = 6,020
+  const body = (over: object = {}) => ({ supplier_id: sup, items: [{ offer_id: cement, qty: 20 }], expected_total: 602000, payment_mode: "cod", pay_now: 120400, delivery_type: "normal",
+    contact_name: "Client", contact_phone: "9000000009", address: "Some site address", pincode: "492001", idempotency_key: randomUUID(), ...over });
+  const place = async (over: object = {}, who = client) => (await one<{ id: string }>("select place_order($1,$2) id", [who, body(over)])).id;
+  const order = (id: string) => one<Record<string, never>>("select *, paid::int, refund_due::int, refunded::int, total::int, supplier_total::int, commission_total::int, cash_with_supplier::int from orders where id=$1", [id]);
+  let n = 0;
+  const pay = async (id: string, amount?: number) => {
+    const next = (await one<{ p: { kind: string; amount: number } }>("select next_payment($1,(select customer_id from orders where id=$1)) p", [id])).p, r = `order_${++n}`;
+    await pool.query("insert into payments (order_id, kind, amount, rzp_order_id) values ($1,$2,$3,$4)", [id, next.kind, next.amount, r]);
+    return (await one<{ r: Record<string, unknown> }>("select record_payment($1,$2,$3,'upi',100) r", [r, `pay_${n}`, amount ?? next.amount])).r;
+  };
+  const move = async (id: string, who: string, to: string, o: { note?: string; code?: string; cash?: string; trip?: boolean } = {}) =>
+    (await one<{ r: { error?: string } }>("select transition_order($1,$2,$3,$4,$5,$6,$7,$8,$9) r", [id, who, to, o.note ?? "", o.code ?? null, o.cash ?? null, ...(to === "dispatched" && o.trip !== false ? ["cg04ab1234", "Ravi", "9000000001"] : [null, null, null])])).r;
+  const deliver = async (id: string) => { await move(id, driver, "accepted"); await move(id, driver, "dispatched"); return move(id, driver, "delivered", { code: (await order(id)).delivery_code }); };
+
+  beforeAll(async () => {
+    execFileSync("scripts/test-db.sh", { env: { ...process.env, PGURL: url }, stdio: "pipe" });
+    pool = new pg.Pool({ connectionString: `${url}/sagar_test` });
+    sup = (await one<{ id: string }>("select id from suppliers where name='Demo Cement House'")).id;
+    cement = (await one<{ id: string }>("select o.id from offers o join materials m on m.id=o.material_id where o.supplier_id=$1 and m.name_en like 'UltraTech%'", [sup])).id;
+    client = await user("customer", "9000000009"); other = await user("customer", "9000000008"); admin = await user("admin", "9000000007"); driver = await user("supplier", "9000000001", sup);
+  });
+  afterAll(() => pool?.end());
+
+  it("prices an order as supplier rate + commission", async () => {
+    const o = await order(await place());
+    expect([o.supplier_total, o.commission_total]).toEqual([570000, 2000]);
+  });
+  it("gives one order when the same checkout is sent twice at once", async () => {
+    const key = randomUUID();
+    const ids = await Promise.all([1, 2, 3].map(() => place({ idempotency_key: key })));
+    expect(new Set(ids).size).toBe(1);
+  });
+  it.each<[string, Record<string, unknown>]>([
+    ["ADVANCE_TOO_LOW", { pay_now: 120300 }], ["ADVANCE_TOO_HIGH", { pay_now: 700000 }], ["PRICE_CHANGED", { expected_total: 1 }], ["OUT_OF_AREA", { pincode: "110001" }],
+    ["BAD_QUANTITY", { items: "HALF" }], ["BELOW_MIN_QTY", { items: "ONE" }], ["ITEM_UNAVAILABLE", { items: "OTHER" }], ["EMPTY_CART", { items: [] }],
+  ])("refuses with %s", async (code, over) => {
+    const elsewhere = (await one<{ id: string }>("select id from offers where supplier_id<>$1 limit 1", [sup])).id;
+    const items = { HALF: [{ offer_id: cement, qty: 20.5 }], ONE: [{ offer_id: cement, qty: 1 }], OTHER: [{ offer_id: elsewhere, qty: 5000 }] }[String(over.items)] ?? over.items;
+    await expect(place({ ...over, ...(items ? { items } : {}) })).rejects.toThrow(code);
+  });
+  it("records a payment once even when browser and webhook both report it", async () => {
+    const id = await place(), r = await pay(id);
+    expect(r).toMatchObject({ first_time: true, newly_placed: true });
+    const again = await Promise.all([1, 2].map(() => one<{ r: object }>("select record_payment($1,$2,120400,'upi',100) r", [`order_${n}`, `pay_${n}`])));
+    for (const a of again) expect(a.r).toMatchObject({ first_time: false, newly_placed: false });
+    expect(await order(id)).toMatchObject({ status: "placed", paid: 120400 });
+  });
+  it("refuses a payment of the wrong amount", async () => { await expect(pay(await place(), 100)).rejects.toThrow("AMOUNT_MISMATCH"); });
+  it("keeps clients and suppliers inside their own orders and steps", async () => {
+    const id = await place();
+    await expect(move(id, driver, "accepted")).rejects.toThrow("ORDER_NOT_FOUND"); // unpaid orders are invisible to suppliers
+    await pay(id);
+    await expect(move(id, other, "cancelled")).rejects.toThrow("ORDER_NOT_FOUND");
+    await expect(move(id, client, "delivered")).rejects.toThrow("STATUS_CHANGED");
+    await expect(move(id, driver, "delivered", { code: "0000" })).rejects.toThrow("STATUS_CHANGED");
+    await expect(move(id, driver, "rejected")).rejects.toThrow("REASON_REQUIRED");
+    await move(id, driver, "accepted");
+    await expect(move(id, client, "cancelled")).rejects.toThrow("STATUS_CHANGED");
+  });
+  it("needs the vehicle and driver before dispatch", async () => {
+    const id = await place(); await pay(id); await move(id, driver, "accepted");
+    await expect(move(id, driver, "dispatched", { trip: false })).rejects.toThrow("DRIVER_REQUIRED");
+    await move(id, driver, "dispatched");
+    expect(await order(id)).toMatchObject({ vehicle_no: "CG04AB1234", driver_phone: "9000000001" });
+    await move(id, admin, "cancelled", { note: "test over" });
+  });
+  it("stops orders to a PIN code that is switched off", async () => {
+    await pool.query("update service_pincodes set is_active=false where pincode='492001'");
+    await expect(place()).rejects.toThrow("OUT_OF_AREA");
+    await pool.query("update service_pincodes set is_active=true where pincode='492001'");
+  });
+  describe("reassigning", () => {
+    type Opt = { supplier_id: string; payout: number; margin: number };
+    const options = async (id: string) => (await pool.query("select supplier_id, payout::int, margin::int from reassign_options($1)", [id])).rows as Opt[];
+    const give = (id: string, o: Opt, who = admin) => one("select reassign_order($1,$2,$3,$4)", [id, who, o.supplier_id, o.payout]);
+    const refused = async () => { const id = await place(); await pay(id); await move(id, driver, "rejected", { note: "No stock" }); return id; };
+    it("moves a refused order, keeps the client's price and fixes the supplier's payout", async () => {
+      const id = await refused(), before = await order(id), list = await options(id);
+      // steel shop: 20 x 289 + free delivery = 5,780 (margin 240); building supply: 20 x 292 + 500 = 6,340 (margin −320)
+      expect(list.map((o) => [o.payout, o.margin])).toEqual([[578000, 24000], [634000, -32000]]);
+      await expect(give(id, list[0], client)).rejects.toThrow("NOT_ALLOWED");
+      await expect(give(id, { ...list[0], payout: 1 })).rejects.toThrow("REASSIGN_CHANGED");
+      await give(id, list[0]);
+      const o = await order(id);
+      expect(o).toMatchObject({ status: "placed", supplier_id: list[0].supplier_id, total: before.total, paid: before.paid, refund_due: 0, supplier_total: 578000, commission_total: 24000, cancel_reason: "" });
+      await expect(move(id, driver, "accepted")).rejects.toThrow("ORDER_NOT_FOUND"); // the first supplier is out
+      const steel = await user("supplier", "9000000002", list[0].supplier_id);
+      await move(id, steel, "accepted"); await move(id, steel, "dispatched"); await move(id, steel, "delivered", { code: String(o.delivery_code) });
+      const due = await one("select net_amount::int, delivery_amount::int from settlement_due((now() at time zone 'Asia/Kolkata')::date) where supplier_id=$1", [list[0].supplier_id]);
+      expect(due).toEqual({ net_amount: 578000 - 481600, delivery_amount: 0 });
+      await one("select create_settlement($1,$2,(now() at time zone 'Asia/Kolkata')::date,$3,'upi','UTR0','')", [admin, list[0].supplier_id, 96400]);
+    });
+    it("gives an order to a supplier with no listed rate, at the agreed rate, without showing that rate to clients", async () => {
+      const id = await place(); await pay(id); const before = await order(id); // still waiting: the supplier never answered
+      const fresh = (await one<{ id: string }>("insert into suppliers (name, phone) values ('New Yard', '9000000077') returning id")).id;
+      expect((await options(id)).some((x) => x.supplier_id === fresh)).toBe(false);
+      const item = (await one<{ id: string }>("select id from order_items where order_id=$1", [id])).id;
+      const to = (rates: object, delivery: number | null = 10000, sup_ = fresh, who = admin) => one<{ was: string }>("select reassign_order_to($1,$2,$3,$4,$5) was", [id, who, sup_, rates, delivery]);
+      await expect(to({ [item]: 28000 }, 10000, fresh, client)).rejects.toThrow("NOT_ALLOWED");
+      await expect(to({})).rejects.toThrow("RATE_REQUIRED"); await expect(to({ [item]: 28000 }, null)).rejects.toThrow("RATE_REQUIRED");
+      await expect(to({ [item]: 28000 }, 0, sup)).rejects.toThrow("SUPPLIER_NOT_FREE");
+      expect((await to({ [item]: 28000 })).was).toBe(sup);
+      expect(await order(id)).toMatchObject({ status: "placed", supplier_id: fresh, total: before.total, paid: before.paid, supplier_total: 20 * 28000, commission_total: before.total - 20 * 28000 - 10000 });
+      expect((await one<{ n: number }>("select count(*)::int n from public_offers where supplier_id=$1", [fresh])).n).toBe(0);
+      expect((await one<{ w: string | null }>("select waiting_since w from order_list where id=$1", [id])).w).not.toBeNull();
+      // and on to another supplier afterwards, at listed rates
+      await give(id, (await options(id))[0]); await move(id, client, "cancelled");
+    });
+    it("allows a loss the admin accepted, and never after a refund", async () => {
+      const id = await refused(); await give(id, (await options(id))[1]);
+      expect(await order(id)).toMatchObject({ commission_total: -32000, status: "placed" });
+      await move(id, client, "cancelled"); expect((await order(id)).refund_due).toBe(120400);
+      const back = await refused(), list = await options(back);
+      await one("select begin_refund($1,$2) r", [back, admin]);
+      await expect(give(back, list[0])).rejects.toThrow("STATUS_CHANGED");
+    });
+    it("lets a client take a refund instead of waiting", async () => { const id = await refused(); await move(id, client, "cancelled"); expect(await order(id)).toMatchObject({ status: "cancelled", refund_due: 120400 }); });
+    it("offers nobody who lacks the material", async () => {
+      const id = await refused(); await pool.query("update offers set in_stock=false where supplier_id<>$1", [sup]);
+      expect(await options(id)).toEqual([]); await pool.query("update offers set in_stock=true");
+    });
+  });
+  it("locks the delivery code after five wrong tries, and the admin can still finish", async () => {
+    const id = await place(); await pay(id); await move(id, driver, "accepted"); await move(id, driver, "dispatched");
+    const code = String((await order(id)).delivery_code), wrong = code === "1111" ? "2222" : "1111";
+    for (let i = 0; i < 5; i++) expect(await move(id, driver, "delivered", { code: wrong })).toEqual({ error: "WRONG_CODE" });
+    await expect(move(id, driver, "delivered", { code })).rejects.toThrow("CODE_LOCKED");
+    await expect(move(id, admin, "delivered")).rejects.toThrow("CASH_HOLDER_REQUIRED");
+    await move(id, admin, "delivered", { cash: "admin" });
+    expect(await order(id)).toMatchObject({ status: "delivered", paid: 602000, cash_with_supplier: 0 });
+    await pool.query("update orders set status='cancelled', paid=refunded where id=$1", [id]); // keep it out of the settlement test
+  });
+  it("refunds a cancelled order once, and money that arrives late", async () => {
+    const id = await place(); await pay(id); await move(id, client, "cancelled");
+    expect((await order(id)).refund_due).toBe(120400);
+    const a = (await one<{ r: { id: string }[] }>("select begin_refund($1,$2) r", [id, admin])).r, b = (await one<{ r: { id: string }[] }>("select begin_refund($1,$2) r", [id, admin])).r;
+    expect(a).toHaveLength(1); expect(b[0].id).toBe(a[0].id); // a retry reuses the same key
+    await pool.query("select finish_refund($1,false,null)", [a[0].id]);
+    expect((await order(id)).refund_due).toBe(120400); // a failed refund is owed again
+    const c = (await one<{ r: { id: string }[] }>("select begin_refund($1,$2) r", [id, admin])).r;
+    await pool.query("select finish_refund($1,true,'rfnd_1')", [c[0].id]); await pool.query("select finish_refund($1,true,'rfnd_1')", [c[0].id]);
+    expect(await order(id)).toMatchObject({ refund_due: 0, refunded: 120400 });
+    await expect(one("select begin_refund($1,$2) r", [id, client])).rejects.toThrow("NOT_ALLOWED");
+    const late = await place();
+    await pool.query("insert into payments (order_id, kind, amount, rzp_order_id) values ($1,'advance',120400,'late')", [late]);
+    await move(late, client, "cancelled"); await one("select record_payment('late','pay_late',120400,'upi',0) r");
+    expect(await order(late)).toMatchObject({ status: "cancelled", refund_due: 120400 });
+  });
+  it("settles the day: goods + delivery − cash the supplier holds, once only", async () => {
+    const cod = await place(), full = await place({ payment_mode: "full" });
+    await pay(cod); await pay(full); await deliver(cod); await deliver(full);
+    const due = () => one<{ goods_amount: number; cash_with_supplier: number; net_amount: number }>("select goods_amount::int, cash_with_supplier::int, net_amount::int from settlement_due((now() at time zone 'Asia/Kolkata')::date)");
+    // goods 2 x 5,700 + delivery 2 x 300 − cash 4,816
+    expect(await due()).toEqual({ goods_amount: 1140000, cash_with_supplier: 481600, net_amount: 718400 });
+    const settle = (amt: number) => one("select create_settlement($1,$2,(now() at time zone 'Asia/Kolkata')::date,$3,'upi','UTR1','')", [admin, sup, amt]);
+    await expect(settle(1)).rejects.toThrow("SETTLEMENT_CHANGED");
+    const both = await Promise.allSettled([settle(718400), settle(718400)]);
+    expect(both.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await due()).toBeUndefined();
+  });
+  describe("supplier products", () => {
+    const send = (over: object = {}, who = driver) => one<{ id: string }>("select submit_offer_request($1,$2) id", [who, { supplier_rate: 30000, min_qty: 5, ...over }]).then((r) => r.id);
+    const approve = (id: string, commission: number | null, p: object = {}, who = admin) => one("select approve_offer_request($1,$2,$3,$4)", [who, id, commission, p]);
+    const seen = (name: string) => one<{ sell_price: number; min_qty: string }>("select sell_price::int, min_qty from public_offers where supplier_id=$1 and name_en=$2", [sup, name]);
+    const fresh = async () => { const c = await one<{ id: string }>("select id from categories where slug='tiles'"); return { category_id: c.id, name_en: "Floor tile 2x2", unit: "piece" }; };
+    it("keeps a new product from clients until it is approved with a commission", async () => {
+      const cat = await fresh(), id = await send(cat);
+      expect(await seen("Floor tile 2x2")).toBeUndefined();
+      await expect(approve(id, 500, { ...cat, gst_rate: 18 }, driver)).rejects.toThrow("NOT_ALLOWED");
+      await expect(approve(id, null, { ...cat, gst_rate: 18 })).rejects.toThrow("COMMISSION_REQUIRED");
+      const twice = await Promise.allSettled([approve(id, 500, { ...cat, gst_rate: 18 }), approve(id, 900, { ...cat, gst_rate: 18 })]);
+      expect(twice.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect([30500, 30900]).toContain((await seen("Floor tile 2x2")).sell_price);
+      expect((await one<{ n: number }>("select count(*)::int n from materials where name_en='Floor tile 2x2'")).n).toBe(1);
+    });
+    it("keeps the old rate live during a rate change, and after a refusal", async () => {
+      const m = await one<{ material_id: string }>("select material_id from offers where id=$1", [cement]), name = "UltraTech PPC cement 50 kg", before = (await seen(name)).sell_price;
+      await expect(send({ material_id: m.material_id, supplier_rate: 28500, min_qty: 10 })).rejects.toThrow("NO_CHANGE");
+      const id = await send({ material_id: m.material_id });
+      await expect(send({ material_id: m.material_id })).rejects.toThrow("REQUEST_PENDING");
+      expect((await seen(name)).sell_price).toBe(before);
+      await expect(one("select reject_offer_request($1,$2,'')", [admin, id])).rejects.toThrow("REASON_REQUIRED");
+      await one("select reject_offer_request($1,$2,'Too high')", [admin, id]);
+      expect((await seen(name)).sell_price).toBe(before);
+      await expect(approve(id, 100)).rejects.toThrow("REQUEST_DONE");
+      const next = await send({ material_id: m.material_id, supplier_rate: 28000 }); await approve(next, 800);
+      expect(await seen(name)).toMatchObject({ sell_price: 28800, min_qty: "5.00" });
+      await pool.query("update offers set supplier_rate=28500, commission=100, min_qty=10 where id=$1", [cement]); // the tests below expect the usual rate
+    });
+    it("adds a photo to a listed product only after approval, and keeps the live rate", async () => {
+      const m = await one<{ material_id: string }>("select material_id from offers where id=$1", [cement]), name = "UltraTech PPC cement 50 kg";
+      const photo = async () => (await one<{ image_url: string }>("select image_url from public_offers where supplier_id=$1 and name_en=$2", [sup, name])).image_url;
+      const only = (image_url: string) => send({ material_id: m.material_id, supplier_rate: 28500, min_qty: 10, image_url });
+      const a = await only("https://x/1.jpg"); expect(await photo()).toBe("");
+      await pool.query("update offers set supplier_rate=28600, in_stock=false where id=$1", [cement]); // the admin changes the rate meanwhile
+      await approve(a, 100, { use_photo: true }); expect(await photo()).toBe("https://x/1.jpg");
+      expect(await one("select supplier_rate::int, in_stock from offers where id=$1", [cement])).toEqual({ supplier_rate: 28600, in_stock: false });
+      await pool.query("update offers set supplier_rate=28500, in_stock=true where id=$1", [cement]);
+      await approve(await only("https://x/2.jpg"), 100, { use_photo: false }); expect(await photo()).toBe("https://x/1.jpg");
+      await approve(await only("https://x/3.jpg"), 100, { use_photo: false, image_url: "https://x/admin.jpg" }); expect(await photo()).toBe("https://x/admin.jpg");
+      await expect(only("")).rejects.toThrow("NO_CHANGE");
+    });
+    it("matches a product to one already listed, but never across units", async () => {
+      const cat = await fresh(), acc = await one<{ id: string }>("select id from materials where name_en like 'ACC Gold%'"), a = await send({ ...cat, name_en: "acc gold", unit: "bag", supplier_rate: 29000 }), b = await send({ ...cat, name_en: "acc loose", unit: "kg" });
+      await expect(approve(b, 100, { use_material_id: acc.id })).rejects.toThrow("UNIT_MISMATCH");
+      await approve(a, 200, { use_material_id: acc.id });
+      expect((await seen("ACC Gold cement 50 kg")).sell_price).toBe(29200);
+      expect((await one<{ n: number }>("select count(*)::int n from materials where name_en='acc gold'")).n).toBe(0);
+      const rival = await user("supplier", "9000000003", (await one<{ id: string }>("select id from suppliers where name='Demo Building Supply'")).id);
+      await expect(one("select withdraw_offer_request($1,$2)", [rival, b])).rejects.toThrow("REQUEST_DONE");
+      await one("select withdraw_offer_request($1,$2)", [driver, b]);
+      await expect(approve(b, 100, { ...cat, gst_rate: 18 })).rejects.toThrow("REQUEST_DONE");
+      await expect(send({ ...cat, min_qty: 1.5 })).rejects.toThrow("BAD_QUANTITY"); await expect(send(cat, client)).rejects.toThrow("NOT_ALLOWED");
+    });
+  });
+  it("reports commission by day and by supplier, with matching totals", async () => {
+    type R = { orders: number; value: number; delivered: number; refused: number; commission: number; fee: number; online: number; cash: number; settled: number; by_day: { day: string; commission: number; orders: number }[]; by_supplier: { id: string; orders: number; delivered: number; refused: number; commission: number }[] };
+    const report = async (from: string | null, supplier: string | null = null) => (await one<{ r: R }>("select admin_report($1, (now() at time zone 'Asia/Kolkata')::date, $2) r", [from, supplier])).r;
+    // spread the two settled orders over two days
+    await pool.query("update orders set delivered_at = delivered_at - interval '3 days' where id = (select id from orders where status='delivered' and payment_mode='full' limit 1)");
+    const all = await report(null), sum = (rows: Record<string, unknown>[], k: string) => rows.reduce((n, x) => n + Number(x[k]), 0);
+    const real = await one<{ c: number; n: number; p: number }>("select sum(commission_total)::int c, count(*)::int n, (select count(*)::int from orders where placed_at is not null) p from orders where status='delivered'");
+    expect([all.commission, all.delivered, all.orders]).toEqual([real.c, real.n, real.p]);
+    expect(all.by_day.length).toBe(2);
+    for (const k of ["commission", "orders", "delivered"]) { expect(sum(all.by_day, k)).toBe(all[k as "orders"]); expect(sum(all.by_supplier, k)).toBe(all[k as "orders"]); }
+    const one_ = await report(null, sup), row = all.by_supplier.find((x) => x.id === sup)!;
+    expect(one_.by_supplier).toHaveLength(1); expect([one_.commission, one_.orders]).toEqual([row.commission, row.orders]);
+    // refusals stay with the supplier who refused, though some of those orders moved to others
+    const refusals = await one<{ n: number }>("select count(*)::int n from order_events where status='rejected'");
+    expect(row.refused).toBe(refusals.n); expect(refusals.n).toBeGreaterThan(0);
+    const today = (await one<{ d: string }>("select ((now() at time zone 'Asia/Kolkata')::date)::text d")).d, now_ = await report(today);
+    expect(now_.delivered).toBe(all.delivered - 1);
+    expect(all.settled).toBe(Number((await one<{ s: string }>("select sum(net_amount) s from settlements")).s));
+  });
+  it("gives the dashboard numbers that agree with the reports", async () => {
+    type A = { by_status: Record<string, number>; modes: Record<string, number>; speeds: Record<string, number>; areas: { orders: number; value: number }[]; materials: { value: number }[]; clients: number; new_clients: number; ratings: number };
+    const at = "(now() at time zone 'Asia/Kolkata')::date", a = (await one<{ a: A }>(`select admin_analytics(null, ${at}) a`)).a, r = (await one<{ r: { orders: number; value: number } }>(`select admin_report(null, ${at}) r`)).r;
+    const sum = (o: Record<string, number>) => Object.values(o).reduce((n, x) => n + x, 0), live = r.orders - (a.by_status.cancelled ?? 0) - (a.by_status.rejected ?? 0);
+    expect(sum(a.by_status)).toBe(r.orders); expect(sum(a.modes)).toBe(live); expect(sum(a.speeds)).toBe(live);
+    expect(a.areas.reduce((n, x) => n + x.orders, 0)).toBe(live); expect(a.areas.reduce((n, x) => n + x.value, 0)).toBe(r.value);
+    const goods = await one<{ g: number }>("select sum(items_total)::int g from orders where placed_at is not null and status not in ('cancelled','rejected')");
+    expect(a.materials.reduce((n, x) => n + x.value, 0)).toBe(goods.g); expect([a.clients, a.new_clients, a.ratings]).toEqual([1, 1, 0]);
+    expect((await one<{ a: A }>("select admin_analytics('2020-01-01','2020-01-02') a")).a).toMatchObject({ by_status: {}, materials: [], clients: 0 });
+  });
+  it("numbers invoices without gaps and freezes their contents", async () => {
+    const rows = (await pool.query("select invoice_no, snapshot from invoices order by invoice_no")).rows;
+    expect(rows.map((r) => Number(r.invoice_no.split("/")[2]))).toEqual(rows.map((_, i) => i + 1));
+    expect(rows[0].invoice_no).toMatch(/^ST\/20\d\d-\d\d\/0001$/); expect(rows[0].snapshot.total).toBe(602000); expect(rows[0].invoice_no.length).toBeLessThanOrEqual(16);
+  });
+  it("allows one review per delivered order", async () => {
+    const { id } = await one<{ id: string }>("select id from orders where status='delivered' limit 1"), open = await place();
+    await one("select add_review($1,$2,5,'Good')", [id, client]); await one("select add_review($1,$2,4,'Good')", [id, client]);
+    await expect(one("select add_review($1,$2,5,'')", [open, client])).rejects.toThrow("REVIEW_NOT_ALLOWED");
+    expect((await one<{ c: number }>("select count(*)::int c from reviews")).c).toBe(1);
+  });
+  it("gives browsers no access to any table, view or function", async () => {
+    const t = (await pool.query("select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','v') and (has_table_privilege('anon',c.oid,'select,insert,update,delete') or has_table_privilege('authenticated',c.oid,'select,insert,update,delete'))")).rows;
+    const f = (await pool.query("select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute'))")).rows;
+    const open = (await pool.query("select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not relrowsecurity")).rows;
+    expect([t, f, open]).toEqual([[], [], []]);
+    expect((await pool.query("select column_name from information_schema.columns where table_name='public_offers' and column_name in ('supplier_rate','commission')")).rows).toEqual([]);
+  });
+});
