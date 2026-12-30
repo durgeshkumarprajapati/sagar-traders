@@ -936,6 +936,7 @@ export const en = {
   calc_note_slab: "The thickness and steel of a slab must be decided by your engineer. Steel here is about 80 kg for each cubic metre.",
   // Bulk rates
   nav_bulk: "Bulk rates",
+  nav_more: "More",
   nav_problems: "Problems",
   bulk_title: "Bulk rate request",
   bulk_card: "Buying a large quantity? Ask once, and our suppliers send you their best price.",

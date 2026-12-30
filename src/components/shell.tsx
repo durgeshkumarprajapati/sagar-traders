@@ -45,9 +45,32 @@ function ThemeSwitch({ dark: first }: { dark: boolean }) {
 }
 
 const TABS: Record<"admin" | "supplier", [string, Key][]> = {
-  admin: [["/admin", "nav_today"], ["/admin/dashboard", "nav_dashboard"], ["/admin/orders", "nav_orders"], ["/admin/settlements", "nav_settle"], ["/admin/reports", "nav_reports"], ["/admin/requests", "nav_requests"], ["/admin/bulk", "nav_bulk"], ["/admin/problems", "nav_problems"], ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/settings", "nav_settings"]],
+  // The first eight are used every day and stay in one row on a computer. The rest go under "More".
+  admin: [["/admin", "nav_today"], ["/admin/dashboard", "nav_dashboard"], ["/admin/orders", "nav_orders"], ["/admin/settlements", "nav_settle"], ["/admin/reports", "nav_reports"], ["/admin/requests", "nav_requests"], ["/admin/bulk", "nav_bulk"], ["/admin/problems", "nav_problems"],
+    ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/settings", "nav_settings"]],
   supplier: [["/supplier", "nav_orders"], ["/supplier/dashboard", "nav_dashboard"], ["/supplier/rates", "nav_rates"], ["/supplier/bulk", "nav_bulk"], ["/supplier/payouts", "nav_payouts"], ["/about", "nav_about"]],
 };
+
+const ROW = 8;
+const TAB = "rounded-t-md px-2.5 pt-2 pb-2.5 font-semibold whitespace-nowrap hover:bg-lift aria-[current]:bg-field";
+/** The admin pages that are opened less often. Closes on a choice, a click elsewhere, or Escape. */
+function MoreTabs({ on }: { on: (h: string) => boolean }) {
+  const { t } = useT(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), list = TABS.admin.slice(ROW), here = list.find(([h]) => on(h));
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("pointerdown", away); document.addEventListener("focusin", away); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("focusin", away); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <div ref={box} className="relative">
+      <button ref={button} type="button" aria-expanded={open} aria-current={here ? "true" : undefined} onClick={() => setOpen(!open)} className={`${TAB} flex items-center gap-1.5`}>{here ? t(here[1]) : t("nav_more")}
+        <svg viewBox="0 0 12 8" className={`-mt-1 w-3 ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" /></svg></button>
+      {open && <ul className="absolute top-full right-0 z-50 min-w-48 rounded-b-md border border-line bg-deep p-1.5 shadow-lg">{list.map(([h, k]) => <li key={h}><Link href={h} aria-current={on(h) ? "page" : undefined} onClick={() => setOpen(false)} className="block rounded-md px-3 pt-2.5 pb-2 font-semibold whitespace-nowrap hover:bg-lift aria-[current]:bg-lift">{t(k)}</Link></li>)}</ul>}
+    </div>
+  );
+}
 
 /** The bell. Its number follows every page change, every new push, and every notification that is opened. */
 function Bell({ unread }: { unread: number }) {
@@ -112,7 +135,8 @@ export function Header({ name, role, unread, dark }: { dark: boolean; name: stri
         </div>
       </div>
       {staff && <nav className={`mx-auto hidden max-w-6xl flex-wrap gap-x-1 px-3 ${role === "admin" ? "lg:flex" : "md:flex"}`} aria-label={t("main_menu")}>
-        {TABS[role].map(([h, k]) => <Link key={h} href={h} aria-current={on(h) ? "page" : undefined} className="rounded-t-md px-2.5 pt-2 pb-2.5 font-semibold whitespace-nowrap hover:bg-lift aria-[current]:bg-field">{t(k)}</Link>)}
+        {TABS[role].slice(0, role === "admin" ? ROW : undefined).map(([h, k]) => <Link key={h} href={h} aria-current={on(h) ? "page" : undefined} className={TAB}>{t(k)}</Link>)}
+        {role === "admin" && <MoreTabs on={on} />}
       </nav>}
     </header>
   );

@@ -16,6 +16,7 @@ You need Node 22, and accounts on Supabase, Vercel, GitHub and Razorpay.
 1. **Supabase.** Create a project (choose Mumbai). In the SQL editor, run these files one by one, in this order:
    `supabase/migrations/0001_schema.sql`, `0002_functions.sql`, `0003_security.sql`, `0004_release_2.sql`, `0005_reports.sql`, `0006_supplier_requests.sql`, `0007_dashboard.sql`, `0008_product_photos.sql`, `0009_any_supplier.sql`, `0010_easier_orders.sql`, `0011_bulk_problems_alerts.sql`, then `supabase/seed_base.sql`.
    If you already set up the first version, run only the files you have not run yet.
+   Or let the project do it: put the Session pooler address in `.env` as `DATABASE_URL` and run `npm run db:migrate`. It skips what already ran, shows the rest and asks before running it.
    For a demo, also run `supabase/seed_demo.sql` (made-up suppliers and rates).
    In Authentication settings, turn **off** "Allow new users to sign up". The app creates accounts itself.
 2. **Keys.** Copy `.env.example` to `.env.local` and fill it in.

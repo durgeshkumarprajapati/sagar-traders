@@ -6,7 +6,9 @@ import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pool } from "./common.mjs";
+import { localOnly, pool } from "./common.mjs";
+
+localOnly();
 
 const { SUPABASE_URL, SUPABASE_SECRET_KEY: SECRET, SUPABASE_PUBLISHABLE_KEY: PUBLIC } = process.env;
 if (!SECRET || !PUBLIC || SECRET === PUBLIC || !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(SUPABASE_URL ?? "")) {

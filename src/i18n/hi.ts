@@ -938,6 +938,7 @@ export const hi: Record<keyof typeof en, string> = {
   calc_note_slab: "स्लैब की मोटाई और सरिया आपके इंजीनियर ही तय करें। यहाँ सरिया हर घन मीटर पर करीब 80 किलो माना है।",
   // Bulk rates
   nav_bulk: "थोक रेट",
+  nav_more: "और",
   nav_problems: "शिकायतें",
   bulk_title: "थोक रेट की माँग",
   bulk_card: "ज़्यादा मात्रा में लेना है? एक बार माँगें, हमारे सप्लायर अपना सबसे अच्छा रेट भेजेंगे।",
