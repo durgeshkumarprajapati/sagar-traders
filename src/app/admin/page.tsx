@@ -27,7 +27,7 @@ export default async function Dashboard() {
   const net = d.commission - d.gateway_fee;
   const missing: Key[] = [];
   if (!live.razorpay()) missing.push("setup_razorpay"); else if (!live.webhook()) missing.push("setup_webhook");
-  if (!live.push()) missing.push("setup_push"); if (!live.whatsapp()) missing.push("setup_whatsapp"); if (!live.cron()) missing.push("setup_cron");
+  if (!live.push()) missing.push("setup_push"); if (!live.mail()) missing.push("setup_mail"); if (!live.whatsapp()) missing.push("setup_whatsapp"); if (!live.cron()) missing.push("setup_cron");
   if (!s.address_en || !s.phone) missing.push("setup_business"); if (!s.gstin) missing.push("setup_gstin");
   return (
     <Page title={t("nav_today")} side={<span className="flex flex-wrap items-center gap-x-4 gap-y-2"><span className="num">{dateOnly(new Date().toISOString(), l)}</span><Link className="btn btn-small" href="/admin/dashboard">{t("nav_dashboard")}</Link></span>}>

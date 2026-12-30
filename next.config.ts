@@ -22,7 +22,7 @@ const csp = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false, // hides the Next.js badge during "npm run dev"
-  serverExternalPackages: ["pdfkit", "web-push"],
+  serverExternalPackages: ["pdfkit", "web-push", "nodemailer"],
   outputFileTracingIncludes: { "/**": ["./assets/fonts/*"] },
   experimental: { serverActions: { bodySizeLimit: "4mb" }, staleTimes: { dynamic: 30 } },
   turbopack: {

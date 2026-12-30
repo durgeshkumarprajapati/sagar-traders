@@ -6,7 +6,8 @@ import { ActionForm, Field, Submit } from "./form";
 import { useT } from "./i18n";
 
 const phone = { name: "phone", type: "tel", inputMode: "tel", autoComplete: "tel-national", placeholder: "98765 43210" } as const;
-const Code = ({ sms }: { sms?: boolean }) => { const { t } = useT(); return <Field name="code" label={t("f_code")} hint={t(sms ? "code_hint_sms" : "code_hint")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />; };
+type By = "mail" | "sms" | "whatsapp";
+const Code = ({ by }: { by?: By }) => { const { t } = useT(); return <Field name="code" label={t("f_code")} hint={t(by === "mail" ? "code_hint_mail" : by === "sms" ? "code_hint_sms" : "code_hint")} inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus />; };
 
 export function LoginForm({ next, codes }: { next: string; codes: boolean }) {
   const { t } = useT(), [byCode, setByCode] = useState(codes), [sent, setSent] = useState(false);
@@ -32,14 +33,14 @@ export function LoginForm({ next, codes }: { next: string; codes: boolean }) {
     </>
   );
 }
-export function SignupForm({ next }: { next: string }) {
+export function SignupForm({ next, resets }: { next: string; resets: boolean }) {
   const { t } = useT(), [code, setCode] = useState(false);
   return (
     <ActionForm action={signup} onDone={(d) => (d as { needCode?: boolean })?.needCode && setCode(true)}>
       <input type="hidden" name="next" value={next} />
       <Field name="full_name" label={t("f_name")} autoComplete="name" />
       <Field {...phone} label={t("f_phone")} hint={t("phone_hint")} />
-      <Field name="email" type="email" label={t("f_email_optional")} autoComplete="email" />
+      <Field name="email" type="email" label={t(resets ? "f_email_wanted" : "f_email_optional")} hint={resets ? t("email_hint_signup") : undefined} autoComplete="email" />
       <Field name="password" type="password" label={t("f_password")} hint={t("password_hint")} autoComplete="new-password" />
       <label className="flex items-start gap-3"><input type="checkbox" name="agree" defaultChecked className="mt-0.5" /><span>{t("agree_signup")} <Link className="link" href="/legal/terms" target="_blank">{t("legal_terms")}</Link>, <Link className="link" href="/legal/privacy" target="_blank">{t("legal_privacy")}</Link></span></label>
       {code && <Code />}
@@ -48,14 +49,17 @@ export function SignupForm({ next }: { next: string }) {
     </ActionForm>
   );
 }
-export function ResetForm({ sms }: { sms: boolean }) {
-  const { t } = useT(), [code, setCode] = useState(false);
+export function ResetForm({ first, call }: { first: By; call: string }) {
+  const { t } = useT(), [by, setBy] = useState<By | null>(null);
   return (
-    <ActionForm action={resetPassword} onDone={(d) => (d as { needCode?: boolean })?.needCode && setCode(true)}>
-      <Field {...phone} label={t("f_phone")} hint={code ? undefined : t(sms ? "reset_help_sms" : "reset_help_wa")} />
-      {code && <><Code sms={sms} /><Field name="password" type="password" label={t("f_new_password")} hint={t("password_hint")} autoComplete="new-password" /></>}
-      <Submit className="btn btn-main w-full">{t(code ? "change_password" : "send_code")}</Submit>
-      {code && <button type="button" className="btn w-full" onClick={() => setCode(false)}>{t("new_code")}</button>}
-    </ActionForm>
+    <>
+      <ActionForm action={resetPassword} onDone={(d) => { const x = d as { needCode?: boolean; by?: By } | undefined; if (x?.needCode) setBy(x.by ?? first); }}>
+        <Field name="login" label={t("f_login")} autoComplete="username" autoCapitalize="none" spellCheck={false} hint={by ? undefined : t(first === "mail" ? "reset_help_mail" : first === "sms" ? "reset_help_sms" : "reset_help_wa")} />
+        {by && <><Code by={by} /><Field name="password" type="password" label={t("f_new_password")} hint={t("password_hint")} autoComplete="new-password" /></>}
+        <Submit className="btn btn-main w-full">{t(by ? "change_password" : "send_code")}</Submit>
+        {by && <button type="button" className="btn w-full" onClick={() => setBy(null)}>{t("new_code")}</button>}
+      </ActionForm>
+      {call && <p className="mt-4">{t("reset_no_email")} <a className="link num font-semibold" href={`tel:+91${call}`}>+91 {call}</a></p>}
+    </>
   );
 }

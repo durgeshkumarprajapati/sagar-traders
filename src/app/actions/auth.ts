@@ -9,6 +9,7 @@ import { f, limit, parse, safe } from "@/lib/action";
 import { cleanPhone } from "@/lib/format";
 import { getLocale, getT } from "@/lib/locale";
 import { checkSmsCode, sendSmsCode } from "@/lib/sms";
+import { mailCode } from "@/lib/mail";
 import { sendCode } from "@/lib/whatsapp";
 import type { ActionResult, Locale, Profile } from "@/lib/types";
 
@@ -16,19 +17,26 @@ const hash = (phone: string, code: string) => createHmac("sha256", env.supabaseS
 type Purpose = "signup" | "reset" | "login";
 const safeNext = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])/.test(v) ? v : null);
 
-async function issueCode(phone: string, purpose: Purpose, locale: Locale) {
+const byWhatsapp = async (phone: string, code: string, locale: Locale) => {
+  try { await sendCode(phone, code, locale); } catch (e) { console.error("Code not sent", e); throw new AppError("CODE_NOT_SENT"); }
+};
+async function issueCode(phone: string, purpose: Purpose, send: (code: string) => Promise<void>) {
   await limit("code", 4, 3600, phone);
   await limit("code-ip", 15, 3600);
   const code = String(randomInt(100000, 1000000));
   await run(db().from("otps").upsert({ phone, purpose, code_hash: hash(phone, code), attempts: 0, expires_at: new Date(Date.now() + 10 * 60e3).toISOString() }));
-  try { await sendCode(phone, code, locale); } catch (e) { console.error("Code not sent", e); throw new AppError("CODE_NOT_SENT"); }
+  await send(code);
 }
-/** Forgotten passwords use SMS when Twilio is set up, otherwise WhatsApp. */
-async function issueResetCode(phone: string, locale: Locale) {
-  if (!live.sms()) return issueCode(phone, "reset", locale);
-  await limit("code", 4, 3600, phone);
+/** How a forgotten password is proved: the email in the account, else SMS (Twilio), else WhatsApp, whichever is set up. */
+const resetBy = (p: Profile | null) => (live.mail() && (!p || p.email) ? "mail" : live.sms() ? "sms" : live.whatsapp() ? "whatsapp" : null);
+async function issueResetCode(p: Profile) {
+  const by = resetBy(p);
+  if (!by) throw new AppError("NO_EMAIL_SAVED");
+  if (by === "mail") return issueCode(p.phone, "reset", (code) => mailCode(p.email!, p.full_name, code, p.locale));
+  if (by === "whatsapp") return issueCode(p.phone, "reset", (code) => byWhatsapp(p.phone, code, p.locale));
+  await limit("code", 4, 3600, p.phone);
   await limit("code-ip", 15, 3600);
-  await sendSmsCode(phone);
+  await sendSmsCode(p.phone);
 }
 async function checkCode(phone: string, purpose: Purpose, code: string) {
   if (!(await rpc<boolean>("verify_otp", { p_phone: phone, p_purpose: purpose, p_hash: hash(phone, code) }))) throw new AppError("BAD_CODE");
@@ -51,7 +59,7 @@ export async function signup(fd: FormData): Promise<ActionResult> {
     if (v.email && (await run(db().from("profiles").select("id").eq("email", v.email).maybeSingle()))) throw new AppError("EMAIL_TAKEN");
     if (live.whatsapp()) {
       const code = String(fd.get("code") ?? "").trim();
-      if (!code) { await issueCode(v.phone, "signup", l); return { ok: true, message: t("code_sent"), data: { needCode: true } }; }
+      if (!code) { await issueCode(v.phone, "signup", (x) => byWhatsapp(v.phone, x, l)); return { ok: true, message: t("code_sent"), data: { needCode: true } }; }
       await checkCode(v.phone, "signup", code);
     }
     const { data, error } = await db().auth.admin.createUser({ email: loginEmail(v.phone), password: v.password, email_confirm: true });
@@ -94,7 +102,7 @@ export async function loginWithCode(fd: FormData): Promise<ActionResult> {
     const p = await run<Profile | null>(db().from("profiles").select("*").eq("phone", phone).eq("is_active", true).maybeSingle());
     const code = String(fd.get("code") ?? "").trim();
     if (!code) {
-      if (p) await issueCode(phone, "login", p.locale);
+      if (p) await issueCode(phone, "login", (x) => byWhatsapp(phone, x, p.locale));
       return { ok: true, message: t("code_sent"), data: { needCode: true } }; // same answer whether or not the number exists
     }
     if (!p) throw new AppError("BAD_CODE");
@@ -109,22 +117,24 @@ export async function loginWithCode(fd: FormData): Promise<ActionResult> {
   });
 }
 
-/** Clients, suppliers and the admin: a code to the registered mobile number, then a new password. */
+/** Clients, suppliers and the admin: a code to their email or mobile number, then a new password. */
 export async function resetPassword(fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     const { t } = await getT();
-    if (!live.sms() && !live.whatsapp()) throw new AppError("RESET_BY_PHONE");
-    const { phone } = parse(z.object({ phone: f.phone }), fd);
-    const p = await run<Profile | null>(db().from("profiles").select("*").eq("phone", phone).eq("is_active", true).maybeSingle());
+    if (!live.mail() && !live.sms() && !live.whatsapp()) throw new AppError("RESET_BY_PHONE");
+    const { login: who } = parse(z.object({ login: f.text(120) }), fd), phone = cleanPhone(who), email = who.toLowerCase();
+    if (!phone && !email.includes("@")) throw new z.ZodError([{ code: "custom", path: ["login"], message: "v_login", input: who }]);
+    await limit("reset-ip", 40, 3600);
+    const p = await run<Profile | null>(db().from("profiles").select("*").eq(phone ? "phone" : "email", phone ?? email).eq("is_active", true).maybeSingle()), by = resetBy(p);
     const code = String(fd.get("code") ?? "").trim();
     if (!code) {
-      if (p) await issueResetCode(phone, p.locale);
-      return { ok: true, message: t(live.sms() ? "code_sent_sms" : "code_sent"), data: { needCode: true } }; // same answer whether or not the number exists
+      if (p) await issueResetCode(p);
+      return { ok: true, message: t(by === "mail" ? "code_sent_mail" : by === "sms" ? "code_sent_sms" : "code_sent"), data: { needCode: true, by } }; // no hint when there is no such account
     }
     const v = parse(z.object({ password: f.password }), fd);
     if (!p) throw new AppError("BAD_CODE");
     await limit("code-try", 30, 3600);
-    if (live.sms()) await checkSmsCode(phone, code); else await checkCode(phone, "reset", code);
+    if (by === "sms") await checkSmsCode(p.phone, code); else await checkCode(p.phone, "reset", code);
     const { error } = await db().auth.admin.updateUserById(p.id, { password: v.password });
     if (error) throw error;
     return { ok: true, redirect: "/login", message: t("password_changed") };
@@ -146,6 +156,11 @@ export async function updateAccount(fd: FormData): Promise<ActionResult> {
   return safe(async () => {
     const p = await assertRole("customer", "supplier", "admin");
     const v = parse(z.object({ full_name: f.text(80, 2), email: f.email }), fd);
+    if ((v.email || null) !== p.email) { // this address can reset the password, so an unlocked phone is not enough to change it
+      const { current } = parse(z.object({ current: f.text(72) }), fd);
+      await limit("pw", 8, 900, p.id);
+      try { await signIn(p.phone, current); } catch (e) { throw e instanceof AppError ? new AppError("BAD_CURRENT_PASSWORD") : e; }
+    }
     try { await run(db().from("profiles").update({ full_name: v.full_name, email: v.email || null }).eq("id", p.id)); }
     catch (e) { throw e instanceof AppError && e.code === "DUPLICATE" ? new AppError("EMAIL_TAKEN") : e; }
     return { ok: true, message: (await getT()).t("saved") };

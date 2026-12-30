@@ -39,6 +39,12 @@ The app refuses invalid numbers, because a tax invoice with a wrong GSTIN is not
 
 Notifications need https (or localhost). On iPhone the app must first be added to the Home Screen.
 
+## Forgot password by email
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`. For Gmail, `SMTP_PASS` is an app password (Google Account > Security > 2-Step Verification > App passwords).
+Check them with `npm run test-mail -- you@example.com`. "Forgot password" then sends its code to the email saved in the person's account.
+An account without an email uses SMS or WhatsApp if one is set up. Otherwise the person is asked to call, and the admin sets a new password.
+
 ## Forgot password by SMS
 
 Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` (Twilio Console > Verify > Services). "Forgot password" then sends its code by SMS.

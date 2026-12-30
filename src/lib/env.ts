@@ -1,4 +1,5 @@
 import "server-only";
+import { mailOptions } from "./mail-options";
 
 function need(name: string): string {
   const v = process.env[name];
@@ -37,6 +38,8 @@ export const env = {
     get service() { return opt("TWILIO_VERIFY_SERVICE_SID"); },
     get base() { return opt("TWILIO_API_BASE") || "https://verify.twilio.com"; }, // overridden only by the test suite
   },
+  /** Null until SMTP_HOST, SMTP_USER and SMTP_PASS are filled in. */
+  get mail() { return mailOptions(process.env); },
   whatsapp: {
     get token() { return opt("WHATSAPP_TOKEN"); },
     get phoneId() { return opt("WHATSAPP_PHONE_NUMBER_ID"); },
@@ -51,7 +54,8 @@ export const live = {
   razorpayTest: () => env.razorpay.keyId.startsWith("rzp_test_"),
   webhook: () => !!env.razorpay.webhookSecret,
   push: () => !!(env.vapid.publicKey && env.vapid.privateKey),
-  sms: () => !!(env.twilio.sid && env.twilio.token && env.twilio.service),
+  mail: () => !!env.mail,
+  sms: () => !!(env.twilio.sid && env.twilio.token && env.twilio.service) && !/\.\.\./.test(env.twilio.sid + env.twilio.token + env.twilio.service), // "AC..." is the sample text, not a key
   whatsapp: () => !!(env.whatsapp.token && env.whatsapp.phoneId),
   cron: () => !!env.cronSecret,
 };

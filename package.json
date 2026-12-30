@@ -11,6 +11,7 @@
     "test": "vitest run",
     "vapid": "web-push generate-vapid-keys",
     "create-admin": "tsx --env-file=.env scripts/create-user.ts admin",
+    "test-mail": "tsx --env-file=.env scripts/test-mail.ts",
     "demo-logins": "tsx --env-file=.env scripts/create-user.ts demo",
     "db:migrate": "node --env-file=.env local/2-migrate.mjs",
     "db:server": "node --env-file=.env local/3-server.mjs"
@@ -20,6 +21,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "next": "16.5.3",
+    "nodemailer": "^11.4.1",
     "pdfkit": "^0.21.0",
     "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
@@ -31,6 +33,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
