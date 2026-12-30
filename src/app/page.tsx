@@ -24,7 +24,7 @@ export default async function Home() {
         <section>
           <h1 className="max-w-[16ch]">{t("home_title")}</h1>
           <p className="mt-3 mb-5 max-w-[46ch] text-lg">{t("home_text")}</p>
-          <SearchBox t={t} />
+          <SearchBox t={t} voice />
           <ul className="mt-6 grid grid-cols-3 gap-2">
             {cats.map((c) => <li key={c.id}><Link href={`/search?c=${c.slug}`} className="flex h-full flex-col items-center gap-1 rounded-md bg-board p-2.5 text-center leading-tight font-semibold hover:bg-lift"><MaterialArt slug={c.slug} className="size-11 bg-transparent" />{pick(l, c.name_en, c.name_hi)}</Link></li>)}
           </ul>

@@ -22,7 +22,7 @@ export type Material = {
 };
 export type MaterialHit = {
   id: string; name_en: string; name_hi: string; brand: string; unit: string; image_url: string; category_slug: string;
-  min_price: number; max_price: number; supplier_count: number; updated_at: string;
+  min_price: number; max_price: number; supplier_count: number; updated_at: string; in_stock?: boolean;
 };
 export type PublicOffer = {
   id: string; material_id: string; supplier_id: string; sell_price: number; min_qty: number; in_stock: boolean; updated_at: string;

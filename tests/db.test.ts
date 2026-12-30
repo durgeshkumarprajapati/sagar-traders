@@ -343,6 +343,15 @@ describe.skipIf(!url)("database rules", () => {
       expect((await spent(client)).every((x) => x.site_label === "Home")).toBe(true); expect(await spent(other)).toEqual([]);
     });
   });
+  it("lists every active material for search, and counts searches that found nothing", async () => {
+    type C = { id: string; in_stock: boolean; min_price: number | null }[];
+    const list = (await one<{ c: C }>("select search_catalogue() c")).c, n = (await one<{ n: number }>("select count(*)::int n from materials where is_active")).n;
+    expect(list).toHaveLength(n);
+    const old = (await pool.query("select id, min_price::int p from search_materials('',null,200)")).rows as { id: string; p: number }[];
+    expect(list.filter((x) => x.in_stock).map((x) => [x.id, x.min_price]).sort()).toEqual(old.map((x) => [x.id, x.p]).sort());
+    await pool.query("select log_search_miss('birla cement','close',true)"); await pool.query("select log_search_miss('birla cement','none',false)");
+    expect(await one("select kind, times, by_voice from search_misses where query='birla cement'")).toEqual({ kind: "none", times: 2, by_voice: 1 });
+  });
   it("gives the dashboard numbers that agree with the reports", async () => {
     type A = { by_status: Record<string, number>; modes: Record<string, number>; speeds: Record<string, number>; areas: { orders: number; value: number }[]; materials: { value: number }[]; clients: number; new_clients: number; ratings: number };
     const at = "(now() at time zone 'Asia/Kolkata')::date", a = (await one<{ a: A }>(`select admin_analytics(null, ${at}) a`)).a, r = (await one<{ r: { orders: number; value: number } }>(`select admin_report(null, ${at}) r`)).r;

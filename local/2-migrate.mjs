@@ -21,6 +21,7 @@ const FOUND = {
   "migrations/0004_release_2.sql": thing("order_proofs"), "migrations/0005_reports.sql": fn("admin_report"), "migrations/0006_supplier_requests.sql": thing("offer_requests"),
   "migrations/0007_dashboard.sql": fn("admin_analytics"), "migrations/0008_product_photos.sql": column("offer_request_list", "sent_image_url"), "migrations/0009_any_supplier.sql": fn("reassign_order_to"),
   "migrations/0010_easier_orders.sql": thing("client_sites"), "migrations/0011_bulk_problems_alerts.sql": thing("bulk_requests"),
+  "migrations/0012_smart_search.sql": thing("search_misses"),
 };
 const ROWS = { "seed_base.sql": "categories", "seed_demo.sql": "suppliers" }; // starting data is never added twice
 
