@@ -14,7 +14,7 @@ export function PeriodFilter({ suppliers, supplier, from, to, today, hidden, hre
   const ranges: [Key, string, string][] = [["r_today", today, today], ["r_week", addDays(today, -6), today], ["r_30", addDays(today, -29), today], ["r_month", `${today.slice(0, 8)}01`, today], ["r_all", "", today]];
   return (
     <>
-      <form className={`panel mb-4 grid grid-cols-2 gap-4 lg:items-end ${suppliers ? "lg:grid-cols-[1.4fr_1fr_1fr_auto]" : "lg:grid-cols-[1fr_1fr_auto]"}`}>
+      <form key={`${from}${to}${supplier}`} className={`panel mb-4 grid grid-cols-2 gap-4 lg:items-end ${suppliers ? "lg:grid-cols-[1.4fr_1fr_1fr_auto]" : "lg:grid-cols-[1fr_1fr_auto]"}`}>
         {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         {suppliers && <label className="col-span-2 font-semibold lg:col-span-1">{t("supplier")}<select className="input mt-1" name="sup" defaultValue={supplier}><option value="">{t("all_suppliers")}</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{pick(l, s.name, s.name_hi)}</option>)}</select></label>}
         <label className="min-w-0 font-semibold">{t("from_date")}<input className="input mt-1" type="date" name="from" defaultValue={from} max={today} /></label>

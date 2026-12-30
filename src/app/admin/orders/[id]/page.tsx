@@ -3,7 +3,7 @@ import { ActionButton } from "@/components/form";
 import { OrderMoves } from "@/components/order-moves";
 import { Problems } from "@/components/problems";
 import { Proofs } from "@/components/proofs";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Delivery, Items, Notice, Page, PaymentsPanel, Status, Timeline, Trip, Urgent, waited } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";
@@ -11,7 +11,7 @@ import { env, live } from "@/lib/env";
 import { money, waLink } from "@/lib/format";
 import { pick, translator, type T } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
-import { loadOrder, problemsOf } from "@/lib/orders";
+import { loadOrder } from "@/lib/orders";
 import { Reassign } from "./reassign";
 
 const Talk = ({ who, name, phone, text, t, main }: { who: string; name: string; phone: string; text: string; t: T; main?: boolean }) => (
@@ -24,9 +24,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
   const { id } = await params;
   await requireRole("admin");
   const { t, l } = await getT();
-  const { o, items, events, payments, proofs } = await loadOrder(id, null);
-  const problems = await problemsOf(id);
-  const pending = await run<{ id: string; rzp_refund_id: string | null }[]>(db().from("refunds").select("id,rzp_refund_id").eq("order_id", id).eq("status", "pending"));
+  const [{ o, items, events, payments, proofs, problems }, pending] = await Promise.all([loadOrder(id, null), run<{ id: string; rzp_refund_id: string | null }[]>(db().from("refunds").select("id,rzp_refund_id").eq("order_id", id).eq("status", "pending"))]);
   const link = `${env.appUrl}/api/invoice/${o.invoice_token}`, stuck = pending.some((r) => !r.rzp_refund_id);
   const stopped = o.status === "placed" || o.status === "rejected", canMove = ["placed", "accepted", "rejected"].includes(o.status) && o.refunded === 0, moves = events.filter((e) => e.status === "reassigned");
   const msg = (loc: "en" | "hi", name: string) => translator(loc)("wa_invoice", { name, no: o.order_no, inv: o.invoice_no ?? "", total: money(o.total), link });

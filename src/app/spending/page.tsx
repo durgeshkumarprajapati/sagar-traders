@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { Columns } from "@/components/charts";
 import { Bars, Tile } from "@/components/dashboard-parts";
 import { PeriodFilter, periodText } from "@/components/period-filter";
@@ -30,6 +32,7 @@ export default async function Spending({ searchParams }: PageProps<"/spending">)
       <p className="-mt-3 mb-5 max-w-prose">{t("spend_help")}</p>
       <PeriodFilter {...{ from, to, today, t, l }} hidden={chosen && { site }} href={(o) => `/spending?${query(o)}`} />
       {sites.length > 1 && <nav className="-mt-2 mb-6 flex flex-wrap gap-2" aria-label={t("spend_pick_site")}>{[["", t("spend_all_sites")], ...sites].map(([k, v]) => <Link key={k} href={`/spending?${new URLSearchParams({ from, to, ...(k && { site: k }) })}`} aria-current={k === (chosen ? site : "") ? "true" : undefined} className="btn btn-small max-w-full aria-[current]:border-white aria-[current]:bg-deep"><span className="truncate pt-0.5">{v}</span></Link>)}</nav>}
+      <Results wait={<Bones kind="dash" />}>
       <p className="mb-4 text-lg font-semibold wrap-anywhere">{periodText(from, to, t, l)}{chosen && `, ${chosen[1]}`}</p>
       {orders.length ? <>
         <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Tile k={t("spend_total")} v={money(total)} /><Tile k={t("spend_material")} v={money(total - carriage)} /><Tile k={t("spend_delivery")} v={money(carriage)} /><Tile k={t("orders_delivered")} v={orders.length} /></dl>
@@ -41,6 +44,7 @@ export default async function Spending({ searchParams }: PageProps<"/spending">)
         <section className="panel"><h3 className="mb-1">{t("spend_orders")}</h3><ul className="rows">{orders.slice(0, 100).map((o) => <li key={o.id}><Link href={`/orders/${o.id}`} className="-mx-2 grid grid-cols-[1fr_auto] gap-x-4 rounded-md px-2 py-3 hover:bg-lift"><b className="num">{o.order_no}</b><span className="rate">{money(o.total)}</span><span className="min-w-0 wrap-anywhere">{siteName(o)}</span><span className="num text-right">{dateOnly(o.day, l)}</span></Link></li>)}</ul>{orders.length > 100 && <p className="mt-2">{t("spend_more")}</p>}</section>
       </> : <Empty text={t("spend_none")} />}
       <p className="mt-4 max-w-prose">{t("spend_note")}</p>
+      </Results>
     </Page>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { resolveProblem } from "@/app/actions/problems";
 import { ActionForm, Area, Select, Submit } from "@/components/form";
 import { ProblemPhotos } from "@/components/problems";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, Page, Status } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";

@@ -5,8 +5,8 @@ import type { Locale } from "@/lib/types";
 
 const Ctx = createContext<{ l: Locale; t: T }>({ l: "en", t: (k) => k });
 
-export function I18n({ locale, dict, children }: { locale: Locale; dict: Record<Key, string>; children: React.ReactNode }) {
-  const value = useMemo(() => ({ l: locale, t: ((k, p) => fill(dict[k] ?? k, p)) as T }), [locale, dict]);
+export function I18n({ locale, words, children }: { locale: Locale; words: () => Record<Key, string>; children: React.ReactNode }) {
+  const value = useMemo(() => { const dict = words(); return { l: locale, t: ((k, p) => fill(dict[k] ?? k, p)) as T }; }, [locale, words]);
   return <Ctx value={value}>{children}</Ctx>;
 }
 export const useT = () => use(Ctx);

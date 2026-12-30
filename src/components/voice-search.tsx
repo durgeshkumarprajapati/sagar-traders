@@ -73,7 +73,7 @@ export function VoiceSearch({ category }: { category: string }) {
           {problem && <button type="button" className="btn btn-main" onClick={() => listen(lang)}>{t("voice_again")}</button>}
           <button type="button" className="btn" onClick={() => box.current?.close()}>{t("close")}</button>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-line pt-4"><span>{t("voice_speak_in")}</span>{(["hi", "en"] as const).map((x) => <button key={x} type="button" lang={x} aria-pressed={lang === x} className="btn btn-small aria-pressed:border-white aria-pressed:bg-deep" onClick={() => swap(x)}>{x === "hi" ? "हिंदी" : "English"}</button>)}</div>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-line pt-4"><span>{t("voice_speak_in")}</span>{(["hi", "en"] as const).map((x) => <button key={x} type="button" lang={x} aria-pressed={lang === x} className="btn btn-small aria-pressed:border-white aria-pressed:bg-deep" onClick={() => swap(x)}>{x === "hi" ? <span className="hi-word">हिंदी</span> : "English"}</button>)}</div>
       </dialog>
     </>
   );

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { closeBulk, declineQuote, shareQuote } from "@/app/actions/bulk";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { ActionButton, ActionForm, Field, Submit } from "@/components/form";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, Page } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";
@@ -24,6 +26,7 @@ export default async function AdminBulk({ searchParams }: PageProps<"/admin/bulk
       <AutoRefresh />
       <p className="-mt-3 mb-4 max-w-prose">{t("bulk_admin_help")}</p>
       <nav className="mb-6 flex flex-wrap gap-2" aria-label={t("nav_bulk")}>{([["/admin/bulk", "bulk_tab_open", !done], ["/admin/bulk?s=done", "bulk_tab_done", done]] as const).map(([h, k, on]) => <Link key={h} href={h} aria-current={on ? "true" : undefined} className="btn btn-small aria-[current]:border-white aria-[current]:bg-deep">{t(k)}</Link>)}</nav>
+      <Results wait={<Bones kind="rows" />}>
       {!list.length && <Empty text={t(done ? "bulk_admin_none_done" : "bulk_admin_none")} />}
       <ul className="space-y-5">{list.map((r) => {
         const own = quotes.filter((q) => q.request_id === r.id), unit = t(`u_${r.unit}` as Key), low = listed.find((x) => x.material_id === r.material_id), live = r.status === "open" && !r.order_id;
@@ -50,6 +53,7 @@ export default async function AdminBulk({ searchParams }: PageProps<"/admin/bulk
             {live && <div className="mt-3 border-t border-line pt-3"><ActionButton className="btn btn-small" action={closeBulk.bind(null, r.id)} confirm={t("bulk_close_confirm")}>{t("bulk_close")}</ActionButton></div>}
           </li>);
       })}</ul>
+      </Results>
     </Page>
   );
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { PeriodFilter, periodText, type SupplierName } from "@/components/period-filter";
 import { SettlementTable } from "@/components/settlement-table";
 import { Empty, Page } from "@/components/ui";
@@ -27,8 +29,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
   await requireRole("admin", "/admin/reports");
   const { t, l } = await getT(), sp = await searchParams, { from, to, today } = readPeriod(sp, `${todayIST().slice(0, 8)}01`);
   const tab = TABS.find((x) => x === sp.tab) ?? "summary", page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
-  const suppliers = await run<SupplierName[]>(db().from("suppliers").select("id,name,name_hi").order("name"));
-  const supplier = suppliers.find((s) => s.id === sp.sup)?.id ?? "";
+  const supplier = /^[0-9a-f-]{36}$/.test(String(sp.sup)) ? String(sp.sup) : "";
   const start = from ? `${from}T00:00:00+05:30` : "2000-01-01T00:00:00+05:30", end = `${to}T23:59:59.999+05:30`;
   const href = (o: Record<string, string | number>) => `/admin/reports?${new URLSearchParams(Object.entries({ tab, sup: supplier, from, to, ...o }).map(([k, v]) => [k, String(v)]))}`;
 
@@ -36,7 +37,8 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
   let settled = db().from("settlements").select("*").gte("created_at", start).lte("created_at", end).order("created_at", { ascending: false }).range((page - 1) * SIZE, page * SIZE);
   if (supplier) { payments = payments.eq("supplier_id", supplier); settled = settled.eq("supplier_id", supplier); }
   const args = { p_supplier: supplier || null };
-  const [r, all, pays, sets] = await Promise.all([
+  const [suppliers, r, all, pays, sets] = await Promise.all([
+    run<SupplierName[]>(db().from("suppliers").select("id,name,name_hi").order("name")),
     rpc<Report>("admin_report", { ...args, p_from: from || null, p_to: to }), rpc<Report>("admin_report", { ...args, p_from: null, p_to: today }),
     tab === "payments" ? run<PayRow[]>(payments) : [], tab === "settlements" ? run<Settlement[]>(settled) : [],
   ]);
@@ -55,6 +57,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
       <PeriodFilter {...{ suppliers, supplier, from, to, today, href, t, l }} hidden={{ tab }} />
 
       <nav className="mb-5 flex gap-1 overflow-x-auto border-b-2 border-white" aria-label={t("nav_reports")}>{TABS.map((x) => <Link key={x} href={href({ tab: x, page: 1 })} aria-current={x === tab ? "page" : undefined} className="rounded-t-md px-4 pt-2.5 pb-2 font-semibold whitespace-nowrap hover:bg-lift aria-[current]:bg-board aria-[current]:font-bold">{t(`rt_${x}`)}</Link>)}</nav>
+      <Results wait={<Bones kind="dash" />}>
       <p className="mb-4 text-lg font-semibold">{periodText(from, to, t, l)}</p>
 
       {tab === "summary" && <div className="space-y-8">
@@ -83,6 +86,7 @@ export default async function Reports({ searchParams }: PageProps<"/admin/report
         <Pages page={page} more={sets.length > SIZE} href={(p) => href({ page: p })} t={t} />
         <p className="mt-4"><Link className="link font-semibold" href="/admin/settlements">{t("open_settlement")}</Link></p>
       </>}
+      </Results>
     </Page>
   );
 }

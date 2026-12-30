@@ -1,4 +1,5 @@
 "use server";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { assertRole, loginEmail } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { f, parse, safe } from "@/lib/action";
 import { getT } from "@/lib/locale";
 import { dropPhotos, productPhoto } from "@/lib/photo";
 import { UNITS, money } from "@/lib/format";
+import { SHOP } from "@/lib/settings";
 import { notify, notifyNewOrder, notifyOrder, notifyRateDrop, notifyTakenBack, supplierUsers } from "@/lib/notify";
 import type { ActionResult, Profile } from "@/lib/types";
 
@@ -93,6 +95,7 @@ export async function saveCategory(fd: FormData): Promise<ActionResult> {
     const v = parse(z.object({ name_en: f.text(60, 2), name_hi: f.text(60, 2) }), fd);
     const slug = v.name_en.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || crypto.randomUUID().slice(0, 8);
     await run(db().from("categories").insert({ ...v, slug }));
+    updateTag(SHOP);
     return saved();
   });
 }
@@ -123,6 +126,7 @@ export async function saveSettings(fd: FormData): Promise<ActionResult> {
       orders_open: f.check,
     }), fd);
     await run(db().from("settings").update(v).eq("id", 1));
+    updateTag(SHOP);
     return saved();
   });
 }
@@ -155,11 +159,12 @@ export async function savePincode(existing: string | null, fd: FormData): Promis
     const v = parse(z.object({ area_name: f.optional(120), area_name_hi: f.optional(120) }), fd);
     if (existing) await run(db().from("service_pincodes").update(v).eq("pincode", existing));
     else await run(db().from("service_pincodes").insert({ ...v, ...parse(z.object({ pincode: f.pincode }), fd) }));
+    updateTag(SHOP);
     return saved();
   });
 }
 export async function setPincodeActive(pincode: string, active: boolean): Promise<ActionResult> {
-  return safe(async () => { await assertRole("admin"); await run(db().from("service_pincodes").update({ is_active: !!active }).eq("pincode", String(pincode))); return saved(); });
+  return safe(async () => { await assertRole("admin"); await run(db().from("service_pincodes").update({ is_active: !!active }).eq("pincode", String(pincode))); updateTag(SHOP); return saved(); });
 }
 
 const tellMoved = (orderId: string, oldSupplier: string) => after(async () => {

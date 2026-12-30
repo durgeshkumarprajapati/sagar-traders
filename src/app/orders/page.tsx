@@ -1,5 +1,5 @@
 import { Empty, OrderRows, Page } from "@/components/ui";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { OrderAgain } from "@/components/order-again";
 import { RatePrompt } from "@/components/rate-prompt";
 import { PushToggle } from "@/components/pwa";

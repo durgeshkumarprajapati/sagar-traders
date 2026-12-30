@@ -1,6 +1,6 @@
 import { RequestForm } from "./form";
 import { MaterialArt } from "@/components/icons";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, Page } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";

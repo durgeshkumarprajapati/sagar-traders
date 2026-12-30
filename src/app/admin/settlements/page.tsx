@@ -1,4 +1,6 @@
 import { settle } from "@/app/actions/admin";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { ActionForm, Field, Select, Submit } from "@/components/form";
 import { SettlementTable } from "@/components/settlement-table";
 import { Empty, Page } from "@/components/ui";
@@ -19,6 +21,7 @@ export default async function Settlements({ searchParams }: PageProps<"/admin/se
   return (
     <Page title={t("nav_settle")} side={<form className="flex items-end gap-2"><label className="font-semibold">{t("delivered_until")}<input className="input" type="date" name="until" defaultValue={until} max={today} /></label><button type="submit" className="btn">{t("show")}</button></form>}>
       <p className="-mt-3 mb-5 max-w-prose">{t("settle_text")}</p>
+      <Results wait={<Bones kind="rows" />}>
       {!due.length && <Empty text={t("settle_none")} />}
       <ul className="space-y-4">
         {due.map((d) => {
@@ -40,6 +43,7 @@ export default async function Settlements({ searchParams }: PageProps<"/admin/se
       </ul>
       <div className="mt-10 mb-3 flex flex-wrap items-center justify-between gap-3"><h2>{t("past_settlements")}</h2>{past.length > 0 && <a className="btn btn-small" href="/admin/settlements/export" download>{t("download_csv")}</a>}</div>
       {past.length ? <SettlementTable rows={past} names={new Map(sup.map((s) => [s.id, s.name]))} t={t} l={l} /> : <Empty text={t("no_settlements")} />}
+      </Results>
     </Page>
   );
 }

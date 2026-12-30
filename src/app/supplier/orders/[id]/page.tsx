@@ -1,20 +1,19 @@
 import { OrderMoves } from "@/components/order-moves";
 import { Problems } from "@/components/problems";
 import { Proofs } from "@/components/proofs";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Delivery, Items, Notice, Page, Status, Timeline, Trip, Urgent } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { getT } from "@/lib/locale";
-import { loadOrder, problemsOf } from "@/lib/orders";
+import { loadOrder } from "@/lib/orders";
 import { notFound } from "next/navigation";
 
 export const generateMetadata = async () => ({ title: (await getT()).t("nav_orders") });
 export default async function SupplierOrder({ params }: PageProps<"/supplier/orders/[id]">) {
   const { id } = await params, me = await requireRole("supplier");
   const { t, l } = await getT();
-  const { o, items, events, proofs } = await loadOrder(id, { supplier_id: me.supplier_id! });
+  const { o, items, events, proofs, problems } = await loadOrder(id, { supplier_id: me.supplier_id! });
   if (!o.placed_at) notFound();
-  const problems = await problemsOf(id);
   return (
     <Page title={<span className="num">{t("order_no", { no: o.order_no })}</span>} side={<span className="flex gap-2"><Status s={o.status} t={t} /><Urgent o={o} t={t} /></span>}>
       <AutoRefresh />

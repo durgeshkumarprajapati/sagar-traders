@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { Columns } from "@/components/charts";
 import { Bars, Change, Tile } from "@/components/dashboard-parts";
 import { PeriodFilter, periodText } from "@/components/period-filter";
@@ -32,6 +34,7 @@ export default async function SupplierDashboard({ searchParams }: PageProps<"/su
   return (
     <Page title={t("nav_dashboard")} side={<Link className="btn" href="/supplier/payouts">{t("nav_payouts")}</Link>}>
       <PeriodFilter {...{ from, to, today, href, t, l }} />
+      <Results wait={<Bones kind="dash" />}>
       <p className="mb-4 text-lg font-semibold">{periodText(from, to, t, l)}{before && `. ${t("compared_with", { n: length })}`}</p>
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
         <Tile k={t("you_earned")} v={money(r.earned)}><Change now={r.earned} before={before?.earned ?? null} t={t} /></Tile>
@@ -47,6 +50,7 @@ export default async function SupplierDashboard({ searchParams }: PageProps<"/su
         <div className="mt-4"><Bars title={t("top_materials")} empty={nothing} rows={r.materials.map((x) => ({ key: x.name_en + x.unit, label: pick(l, x.name_en, x.name_hi), note: `${qtyText(x.qty)} ${unitFor(t, x.unit, x.qty)}`, value: x.value, text: money(x.value) }))} /></div>
       </> : <div className="mt-4"><Empty text={t("no_deliveries_dates")} /></div>}
       <p className="mt-2 max-w-prose">{t("supplier_dashboard_note")}</p>
+      </Results>
     </Page>
   );
 }

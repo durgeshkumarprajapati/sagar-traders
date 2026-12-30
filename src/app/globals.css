@@ -1,5 +1,13 @@
 @import "tailwindcss";
-@import "@fontsource-variable/anek-devanagari/wdth.css";
+
+/* Anek Devanagari (SIL Open Font License, public/fonts/OFL.txt), cut down to what this app uses: 722 KB became 165 KB for Hindi and 94 KB for English. */
+/* A browser joins the Hindi and English files only when their weight and stretch ranges are exactly the same, so both are given in the same two steps. */
+@font-face { font-family: "Anek Devanagari Variable"; font-display: swap; font-weight: 100 549; font-stretch: 75% 125%; src: url("/fonts/anek-hindi-1.woff2") format("woff2"); unicode-range: U+900-97F, U+200B-200D, U+25CC; }
+@font-face { font-family: "Anek Devanagari Variable"; font-display: swap; font-weight: 100 549; font-stretch: 75% 125%; src: url("/fonts/anek-latin-1.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-FF, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+20B9, U+2212; }
+@font-face { font-family: "Anek Devanagari Variable"; font-display: swap; font-weight: 550 900; font-stretch: 75% 125%; src: url("/fonts/anek-hindi-bold-1.woff2") format("woff2"); unicode-range: U+900-97F, U+200B-200D, U+25CC; }
+@font-face { font-family: "Anek Devanagari Variable"; font-display: swap; font-weight: 550 900; font-stretch: 75% 125%; src: url("/fonts/anek-latin-1.woff2") format("woff2"); unicode-range: U+20-7E, U+A0-FF, U+2009, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+20B9, U+2212; }
+/* Only the word on the language button, so English pages do not download the Hindi font for it. */
+@font-face { font-family: "Anek Word"; font-display: swap; font-weight: 400 700; font-stretch: 80% 100%; src: url("/fonts/anek-word-1.woff2") format("woff2"); }
 
 @theme {
   --color-*: initial;
@@ -56,6 +64,9 @@ html[data-theme="dark"] {
   .input[aria-invalid="true"] { border-color: var(--color-warn); border-width: 2px; }
   .panel { background: var(--color-board); border-radius: var(--radius-md); padding: 1.1rem; }
   .rows > * + * { border-top: 1px solid var(--color-line); }
+  .hi-word { font-family: "Anek Word", var(--font-sans); }
+  .bone { border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--color-lift) 30%, var(--color-line) 50%, var(--color-lift) 70%); background-size: 300% 100%; opacity: .5; animation: bone 1.4s linear infinite; }
+  .top-line { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; background: #fff; transform-origin: left; animation: top-line 8s cubic-bezier(.1, .7, .1, 1) .15s both; }
   .link { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .link:hover { text-decoration-thickness: 2px; }
   .tag { display: inline-flex; align-items: center; gap: .35rem; border: 1.5px solid #fff; border-radius: var(--radius-sm); padding: .2rem .5rem 0; font-size: .95rem; font-weight: 600; white-space: nowrap; }
@@ -77,6 +88,9 @@ html[data-theme="dark"] {
     .table td[data-l] > * { grid-column: 2; }
   }
 }
+
+@keyframes bone { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes top-line { from { transform: scaleX(0); } to { transform: scaleX(.92); } }
 
 /* The admin's side menu slides in from the left. */
 .side-menu { transform: translateX(-100%); transition: transform .2s ease-out, display .2s allow-discrete, overlay .2s allow-discrete; }

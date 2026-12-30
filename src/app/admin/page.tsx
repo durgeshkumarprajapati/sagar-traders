@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PushToggle } from "@/components/pwa";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, Notice, OrderRows, Page, waited } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, rpc, run } from "@/lib/db";

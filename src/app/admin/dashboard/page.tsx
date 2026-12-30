@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { Columns } from "@/components/charts";
 import { Bars, Change, Tile } from "@/components/dashboard-parts";
 import { PeriodFilter, periodText, type SupplierName } from "@/components/period-filter";
@@ -18,9 +20,10 @@ export const generateMetadata = async () => ({ title: (await getT()).t("nav_dash
 export default async function Dashboard({ searchParams }: PageProps<"/admin/dashboard">) {
   await requireRole("admin", "/admin/dashboard");
   const { t, l } = await getT(), sp = await searchParams, { from, to, today } = readPeriod(sp, addDays(todayIST(), -29));
-  const suppliers = await run<SupplierName[]>(db().from("suppliers").select("id,name,name_hi").order("name")), supplier = suppliers.find((s) => s.id === sp.sup)?.id ?? "";
+  const supplier = /^[0-9a-f-]{36}$/.test(String(sp.sup)) ? String(sp.sup) : "";
   const args = { p_supplier: supplier || null }, length = from ? daysBetween(from, to) : 0;
-  const [r, a, before] = await Promise.all([
+  const [suppliers, r, a, before] = await Promise.all([
+    run<SupplierName[]>(db().from("suppliers").select("id,name,name_hi").order("name")),
     rpc<Report>("admin_report", { ...args, p_from: from || null, p_to: to }), rpc<Analytics>("admin_analytics", { ...args, p_from: from || null, p_to: to }),
     from ? rpc<Report>("admin_report", { ...args, p_from: addDays(from, -length), p_to: addDays(from, -1) }) : null]);
   const href = (o: Record<string, string | number>) => `/admin/dashboard?${new URLSearchParams(Object.entries({ sup: supplier, from, to, ...o }).filter(([k]) => k !== "page").map(([k, v]) => [k, String(v)]))}`;
@@ -38,6 +41,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin/dash
   return (
     <Page title={t("nav_dashboard")} side={<Link className="btn" href="/admin/reports">{t("open_reports")}</Link>}>
       <PeriodFilter {...{ suppliers, supplier, from, to, today, href, t, l }} />
+      <Results wait={<Bones kind="dash" />}>
       <p className="mb-4 text-lg font-semibold">{periodText(from, to, t, l)}{before && `. ${t("compared_with", { n: length })}`}</p>
       {!r.orders && !r.delivered ? <Empty text={nothing} /> : <>
         <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -65,6 +69,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin/dash
         </dl>
         <p className="mt-4 max-w-prose">{t("dashboard_note")}</p>
       </>}
+      </Results>
     </Page>
   );
 }

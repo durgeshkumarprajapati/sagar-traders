@@ -41,7 +41,7 @@ const art: Record<string, React.ReactNode> = {
 export function MaterialArt({ slug, src, className = "size-14" }: { slug: string; src?: string; className?: string }) {
   // Photos come from the shop's own storage, already sized on upload.
   // eslint-disable-next-line @next/next/no-img-element
-  if (src) return <img src={src} alt="" loading="lazy" className={`${className} shrink-0 rounded-md object-cover`} />;
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" className={`${className} shrink-0 rounded-md object-cover`} />;
   return (
     <span className={`${className} grid shrink-0 place-items-center rounded-md bg-deep`} aria-hidden="true">
       <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-3/5">{art[slug] ?? art.hardware}</svg>

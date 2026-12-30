@@ -19,10 +19,12 @@ export function ErrorBox({ children }: { children: React.ReactNode }) {
 /** Phone photos are far bigger than needed. Shrinks them before sending, so uploads work on slow networks. */
 async function shrinkPhotos(fd: FormData) {
   for (const [name, v] of [...fd.entries()]) {
-    if (!(v instanceof File) || !v.type.startsWith("image/") || v.size < 600_000) continue;
+    if (!(v instanceof File) || !v.type.startsWith("image/")) continue;
+    const product = name === "photo", side = product ? 1000 : 1800; // product photos are shown small, many at a time
+    if (v.size < (product ? 150_000 : 600_000)) continue;
     try {
       const img = await createImageBitmap(v, { imageOrientation: "from-image" });
-      const k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      const k = Math.min(1, side / Math.max(img.width, img.height)), c = document.createElement("canvas");
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       const x = c.getContext("2d")!;
       x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); // see-through parts would turn black in a JPEG

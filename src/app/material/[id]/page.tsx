@@ -1,8 +1,11 @@
+import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { followRate } from "@/app/actions/alerts";
 import { ActionButton } from "@/components/form";
 import { AddToCart } from "./add";
+import { Results } from "@/components/instant";
+import { Bones } from "@/components/skeleton";
 import { MaterialArt, TruckIcon } from "@/components/icons";
 import { Empty, Page, Rating, Stars } from "@/components/ui";
 import { getProfile } from "@/lib/auth";
@@ -13,7 +16,7 @@ import { getT } from "@/lib/locale";
 import type { Material, PublicOffer } from "@/lib/types";
 
 const uuid = /^[0-9a-f-]{36}$/;
-const load = async (id: string) => (uuid.test(id) ? run<Material | null>(db().from("materials").select("*").eq("id", id).eq("is_active", true).maybeSingle()) : null);
+const load = cache(async (id: string) => (uuid.test(id) ? run<Material | null>(db().from("materials").select("*").eq("id", id).eq("is_active", true).maybeSingle()) : null));
 
 export async function generateMetadata({ params }: PageProps<"/material/[id]">) {
   const m = await load((await params).id), { l } = await getT();
@@ -21,17 +24,15 @@ export async function generateMetadata({ params }: PageProps<"/material/[id]">) 
 }
 
 export default async function MaterialPage({ params, searchParams }: PageProps<"/material/[id]">) {
-  const me = await getProfile();
+  const [me, m] = await Promise.all([getProfile(), params.then((p) => load(p.id))]);
   if (me?.role === "supplier") redirect("/supplier/rates"); // not other suppliers' rates
-  const m = await load((await params).id);
   if (!m) notFound();
   const sort = (await searchParams).sort === "rating" ? "rating" : "price";
-  const { t, l } = await getT();
-  const offers = await run<PublicOffer[]>(db().from("public_offers").select("*").eq("material_id", m.id).order("in_stock", { ascending: false }).order(sort === "rating" ? "rating" : "sell_price", { ascending: sort === "price" }).order("sell_price"));
+  // Asked together. Not fatal: this page must open even if alerts are not set up in the database yet.
+  const [{ t, l }, offers, follows] = await Promise.all([getT(), run<PublicOffer[]>(db().from("public_offers").select("*").eq("material_id", m.id).order("in_stock", { ascending: false }).order(sort === "rating" ? "rating" : "sell_price", { ascending: sort === "price" }).order("sell_price")),
+    me?.role === "customer" ? db().from("price_alerts").select("material_id").eq("customer_id", me.id).eq("material_id", m.id).maybeSingle().then((x) => !!x.data) : false]);
   const reviews = offers.length ? await run<{ id: string; supplier_id: string; rating: number; comment: string; created_at: string; customer_name: string }[]>(
     db().from("review_list").select("id,supplier_id,rating,comment,created_at,customer_name").in("supplier_id", offers.map((o) => o.supplier_id)).eq("is_hidden", false).neq("comment", "").order("created_at", { ascending: false }).limit(60)) : [];
-  // Not fatal: this page must open even if alerts are not set up in the database yet.
-  const follows = me?.role === "customer" && !!(await db().from("price_alerts").select("material_id").eq("customer_id", me.id).eq("material_id", m.id).maybeSingle()).data;
   const unit = t(`u_${m.unit}` as Key), best = Math.min(...offers.filter((o) => o.in_stock).map((o) => o.sell_price));
   return (
     <Page title={<span className="flex items-center gap-4">{!m.image_url && <MaterialArt slug={offers[0]?.category_slug ?? ""} className="size-16 md:size-20" />}{pick(l, m.name_en, m.name_hi)}</span>}
@@ -45,7 +46,7 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
           : <ActionButton key={String(follows)} className="btn btn-small" action={followRate.bind(null, m.id, !follows)}>{t(follows ? "follow_off" : "follow_on")}</ActionButton>}
         <Link className="btn btn-small" href={`/bulk?m=${m.id}`}>{t("bulk_ask")}</Link></div>}
       {!offers.length && <Empty text={t("no_supplier_now")} href="/search" cta={t("see_all_materials")} />}
-      <ul className="space-y-3">
+      <Results wait={<Bones kind="rows" />}><ul className="space-y-3">
         {offers.map((o) => {
           const own = reviews.filter((r) => r.supplier_id === o.supplier_id).slice(0, 5);
           return (
@@ -64,7 +65,7 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
             </li>
           );
         })}
-      </ul>
+      </ul></Results>
       <p className="mt-4">{t("prices_include_gst")}</p>
     </Page>
   );

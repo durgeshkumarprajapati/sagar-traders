@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { markAllRead } from "@/app/actions/auth";
 import { ActionButton } from "@/components/form";
 import { PushToggle } from "@/components/pwa";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, Page } from "@/components/ui";
 import { getProfile } from "@/lib/auth";
 import { db, run } from "@/lib/db";

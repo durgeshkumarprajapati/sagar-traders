@@ -5,11 +5,13 @@ import "./globals.css";
 import { I18n } from "@/components/i18n";
 import { Toasts } from "@/components/toast";
 import { BottomNav, Brand, Header } from "@/components/shell";
+import { TopLine } from "@/components/instant";
 import { InstallBanner, RegisterWorker } from "@/components/pwa";
 import { ReadOpened } from "./notifications/mark";
 import { getProfile } from "@/lib/auth";
 import { env } from "@/lib/env";
-import { dicts } from "@/lib/i18n";
+import { enWords } from "@/i18n/client-en";
+import { hiWords } from "@/i18n/client-hi";
 import { getT, isDark } from "@/lib/locale";
 import { countUnread } from "@/lib/notify";
 import { BAR } from "@/lib/theme";
@@ -32,15 +34,17 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [{ l, t }, profile, s, dark] = await Promise.all([getT(), getProfile(), getSettings(), isDark()]);
-  const unread = profile ? (await countUnread(profile.id)) : 0;
+  const unread = profile ? countUnread(profile.id).catch(() => 0) : Promise.resolve(0); // not waited for: the bell fills in when it is ready
   const admin = profile?.role === "admin", supplier = profile?.role === "supplier";
   return (
     <html lang={l === "hi" ? "hi" : "en-IN"} data-theme={dark ? "dark" : "green"}>
+      <head><link rel="preload" as="font" type="font/woff2" href="/fonts/anek-latin-1.woff2" crossOrigin="anonymous" />{l === "hi" && <><link rel="preload" as="font" type="font/woff2" href="/fonts/anek-hindi-1.woff2" crossOrigin="anonymous" /><link rel="preload" as="font" type="font/woff2" href="/fonts/anek-hindi-bold-1.woff2" crossOrigin="anonymous" /></>}</head>
       <body className="flex flex-col">
-        <I18n locale={l} dict={dicts[l]}>
+        <I18n locale={l} words={l === "hi" ? hiWords : enWords}>
           <Toasts>
             <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-deep focus:p-3">{t("skip")}</a>
             <Header dark={dark} name={s.business_name} role={profile?.role ?? null} unread={unread} />
+            <Suspense><TopLine /></Suspense>
             <InstallBanner />
             <main id="main" className={"min-w-0 flex-1"}>{children}</main>
             {!admin && (

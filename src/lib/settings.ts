@@ -1,11 +1,14 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { db, run } from "./db";
 import type { Category, Pincode, Settings } from "./types";
 
-export const getSettings = cache(() => run<Settings>(db().from("settings").select("*").eq("id", 1).single()));
-export const getCategories = cache(() => run<Category[]>(db().from("categories").select("*").order("sort")));
-export const getPincodes = cache((activeOnly = true) => {
-  const q = db().from("service_pincodes").select("*").order("pincode");
-  return run<Pincode[]>(activeOnly ? q.eq("is_active", true) : q);
-});
+// Nearly every page needs these and they rarely change, so they are remembered for a minute. Saving them in the admin area clears them at once.
+export const SHOP = "shop-basics";
+const keep = <T>(name: string, get: () => Promise<T>) => cache(unstable_cache(get, [name, process.env.SUPABASE_URL ?? ""], { revalidate: 60, tags: [SHOP] }));
+
+export const getSettings = keep("settings", () => run<Settings>(db().from("settings").select("*").eq("id", 1).single()));
+export const getCategories = keep("categories", () => run<Category[]>(db().from("categories").select("*").order("sort")));
+const allPincodes = keep("pincodes", () => run<Pincode[]>(db().from("service_pincodes").select("*").order("pincode")));
+export const getPincodes = async (activeOnly = true) => (await allPincodes()).filter((p) => !activeOnly || p.is_active);

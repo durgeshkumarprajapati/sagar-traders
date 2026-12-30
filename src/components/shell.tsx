@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { Suspense, use, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { setLanguage } from "@/app/actions/auth";
 import { useT } from "./i18n";
 import { useCart } from "./cart-store";
@@ -25,7 +25,7 @@ function LangSwitch() {
   return (
     <button type="button" disabled={pending} aria-label={t("switch_language")} lang={l === "hi" ? "en" : "hi"} className="btn btn-small px-2 min-[390px]:px-2.5 sm:px-3"
       onClick={() => start(async () => { await setLanguage(l === "hi" ? "en" : "hi"); router.refresh(); })}>
-      {l === "hi" ? <><span className="max-[399px]:hidden">English</span><span className="min-[400px]:hidden">EN</span></> : "हिंदी"}
+      {l === "hi" ? <><span className="max-[399px]:hidden">English</span><span className="min-[400px]:hidden">EN</span></> : <span className="hi-word">हिंदी</span>}
     </button>
   );
 }
@@ -73,8 +73,8 @@ function MoreTabs({ on }: { on: (h: string) => boolean }) {
 }
 
 /** The bell. Its number follows every page change, every new push, and every notification that is opened. */
-function Bell({ unread }: { unread: number }) {
-  const { t } = useT(), path = usePathname();
+function Bell({ count }: { count: Promise<number> }) {
+  const { t } = useT(), path = usePathname(), unread = use(count);
   const [live, setLive] = useState<{ was: number; n: number } | null>(null);
   useEffect(() => {
     let on = true;
@@ -112,7 +112,7 @@ function SideMenu({ name, dark, on }: { name: string; dark: boolean; on: (h: str
   );
 }
 
-export function Header({ name, role, unread, dark }: { dark: boolean; name: string; role: Role | null; unread: number }) {
+export function Header({ name, role, unread, dark }: { dark: boolean; name: string; role: Role | null; unread: Promise<number> }) {
   const { t } = useT(), path = usePathname(), n = useCart().length;
   const staff = role === "admin" || role === "supplier";
   const on = (h: string) => (h === "/" || h === "/admin" || h === "/supplier" ? path === h || (h === "/supplier" && path.startsWith("/supplier/orders")) : path.startsWith(h));
@@ -127,7 +127,7 @@ export function Header({ name, role, unread, dark }: { dark: boolean; name: stri
         </nav>}
         <div className="ml-auto flex shrink-0 items-center gap-0.5 min-[390px]:gap-1">
           <span className={role === "admin" ? "hidden items-center gap-1 lg:flex" : "flex items-center gap-0.5 min-[390px]:gap-1"}><ThemeSwitch dark={dark} /><LangSwitch /></span>
-          {role && <Bell unread={unread} />}
+          {role && <Suspense fallback={<span className="grid h-11 w-10 place-items-center min-[390px]:w-11"><BellIcon /></span>}><Bell count={unread} /></Suspense>}
           {!staff && <Link href="/cart" className="relative hidden size-11 place-items-center rounded-md hover:bg-lift md:grid" aria-label={t("cart_count", { n })}>
             <CartIcon />{n > 0 && <span className="num absolute top-0 right-0 rounded-full border-2 border-white bg-lift px-1.5 text-sm leading-5 font-bold">{n}</span>}
           </Link>}
@@ -165,9 +165,10 @@ export function BottomNav({ role }: { role: Role | null }) {
   );
 }
 
-/** Keeps order screens current: refreshes on a push, when the app comes back into view, and every 30 seconds. */
-export function AutoRefresh() {
-  const router = useRouter();
+/** Keeps order screens current: refreshes on a push, when the app comes back into view, every 30 seconds, and at once if the page was shown from memory. */
+export function Refresher({ madeAt }: { madeAt: number }) {
+  const router = useRouter(), made = useRef(madeAt);
+  useEffect(() => { if (Date.now() - made.current > 5000) router.refresh(); }, [router]);
   useEffect(() => {
     const go = () => { if (document.visibilityState === "visible" && navigator.onLine) router.refresh(); };
     const timer = setInterval(go, 30000);

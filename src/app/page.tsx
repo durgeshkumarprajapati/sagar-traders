@@ -14,9 +14,8 @@ import { getCategories, getSettings } from "@/lib/settings";
 import type { MaterialHit } from "@/lib/types";
 
 export default async function Home() {
-  const me = await getProfile();
+  const [me, { t, l }, hits, cats, s] = await Promise.all([getProfile(), getT(), rpc<MaterialHit[]>("search_materials", { p_query: "", p_limit: 8 }), getCategories(), getSettings()]);
   if (me && me.role !== "customer") redirect(homeFor(me.role));
-  const [{ t, l }, hits, cats, s] = await Promise.all([getT(), rpc<MaterialHit[]>("search_materials", { p_query: "", p_limit: 8 }), getCategories(), getSettings()]);
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
       {me && <RatePrompt customerId={me.id} t={t} l={l} />}

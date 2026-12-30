@@ -23,19 +23,21 @@ export async function loadOrder(id: string, who: { customer_id: string } | { sup
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   let q = db().from("order_list").select("*").eq("id", id);
   for (const [k, v] of Object.entries(who ?? {})) q = q.eq(k, v);
-  const o = await run<OrderRow | null>(q.maybeSingle());
-  if (!o) notFound();
-  const [items, events, payments, proofs] = await Promise.all([
+  // All asked together. Nothing is given back unless the order belongs to this person.
+  const [o, items, events, payments, proofs, problems] = await Promise.all([
+    run<OrderRow | null>(q.maybeSingle()),
     run<OrderItem[]>(db().from("order_items").select("*").eq("order_id", id).order("name_en")),
     run<OrderEvent[]>(db().from("order_events").select("*").eq("order_id", id).order("id")),
     run<Payment[]>(db().from("payments").select("*").eq("order_id", id).order("created_at")),
     run<Proof[]>(db().from("order_proofs").select("id,kind,created_at").eq("order_id", id).order("created_at")),
+    problemsOf(id),
   ]);
-  return { o, items, events, payments, proofs };
+  if (!o) notFound();
+  return { o, items, events, payments, proofs, problems };
 }
 
 /** Problems reported on an order. An order page always opens, so a failure here only leaves this part out. */
-export async function problemsOf(orderId: string): Promise<Problem[]> {
+async function problemsOf(orderId: string): Promise<Problem[]> {
   const { data, error } = await db().from("order_problems").select("*").eq("order_id", orderId).order("created_at", { ascending: false });
   if (error) console.error("Problems not loaded", error.message);
   return (data as Problem[] | null) ?? [];

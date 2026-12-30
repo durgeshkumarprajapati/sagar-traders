@@ -27,13 +27,18 @@ export async function authClient() {
 /** Supabase needs an email per user. People sign in with a mobile number, so we derive one that is never mailed. */
 export const loginEmail = (phone: string) => `${phone}@phone.sagartraders.local`;
 
+/** The person a session cookie names, unchecked. */
+function claimed(token: string): string | null {
+  try { const { sub } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()); return typeof sub === "string" && /^[0-9a-f-]{36}$/i.test(sub) ? sub : null; } catch { return null; }
+}
 export const getProfile = cache(async (): Promise<Profile | null> => {
   const jar = await cookies();
   if (!jar.getAll().some((c) => c.name.startsWith("sb-"))) return null;
-  const { data } = await (await authClient()).auth.getUser();
-  if (!data.user) return null;
-  const p = await run<Profile | null>(db().from("profiles").select("*").eq("id", data.user.id).maybeSingle());
-  return p?.is_active ? p : null;
+  const { auth } = await authClient(), token = (await auth.getSession()).data.session?.access_token, id = token && claimed(token);
+  if (!id) return null;
+  // The cookie says who this is, but it is not believed until Supabase confirms it. Both questions are asked together to save a wait.
+  const [{ data }, p] = await Promise.all([auth.getUser(token), run<Profile | null>(db().from("profiles").select("*").eq("id", id).maybeSingle())]);
+  return data.user?.id === id && p?.is_active ? p : null;
 });
 
 export const homeFor = (role: Role) => (role === "admin" ? "/admin" : role === "supplier" ? "/supplier" : "/");

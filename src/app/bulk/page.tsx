@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { askBulk } from "@/app/actions/bulk";
 import { ActionForm, Area, Field, Select, Submit } from "@/components/form";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Page } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";

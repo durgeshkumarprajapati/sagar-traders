@@ -6,7 +6,7 @@ import { PushToggle } from "@/components/pwa";
 import { ProblemForm, Problems } from "@/components/problems";
 import { Proofs } from "@/components/proofs";
 import { RatingInput } from "@/components/rating-input";
-import { AutoRefresh } from "@/components/shell";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Delivery, Items, Notice, Page, PaymentsPanel, Stars, Status, Timeline, Trip, Urgent } from "@/components/ui";
 import { OrderAgain } from "@/components/order-again";
 import { requireRole } from "@/lib/auth";
@@ -15,16 +15,14 @@ import { env } from "@/lib/env";
 import { money } from "@/lib/format";
 import { pick } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
-import { canReport, loadOrder, problemsOf } from "@/lib/orders";
+import { canReport, loadOrder } from "@/lib/orders";
 
 export const generateMetadata = async () => ({ title: (await getT()).t("nav_my_orders") });
 export default async function OrderPage({ params }: PageProps<"/orders/[id]">) {
   const { id } = await params;
   const me = await requireRole("customer", `/orders/${id}`);
   const { t, l } = await getT();
-  const { o, items, events, payments, proofs } = await loadOrder(id, { customer_id: me.id });
-  const problems = await problemsOf(id);
-  const review = o.status === "delivered" ? await run<{ rating: number; comment: string } | null>(db().from("reviews").select("rating,comment").eq("order_id", id).maybeSingle()) : null;
+  const [{ o, items, events, payments, proofs, problems }, review] = await Promise.all([loadOrder(id, { customer_id: me.id }), run<{ rating: number; comment: string } | null>(db().from("reviews").select("rating,comment").eq("order_id", id).eq("customer_id", me.id).maybeSingle())]);
   const active = ["placed", "accepted", "dispatched"].includes(o.status), due = Math.max(o.total - (o.paid - o.refunded), 0), supplier = pick(l, o.supplier_name, o.supplier_name_hi);
   return (
     <Page title={<span className="num">{t("order_no", { no: o.order_no })}</span>} side={<span className="flex gap-2"><Status s={o.status} t={t} /><Urgent o={o} t={t} /></span>}>
