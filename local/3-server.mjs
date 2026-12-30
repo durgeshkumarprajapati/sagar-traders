@@ -82,7 +82,7 @@ async function rest(req, path, url, body, admin) {
       const m = (await c.query("select p.proretset, p.prorettype::regtype::text ret, p.proargnames names, (select array_agg(t::regtype::text order by o) from unnest(p.proargtypes) with ordinality x(t, o)) types from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = $1", [fn])).rows[0];
       if (!m) throw Object.assign(new Error(`Function ${fn} not found`), { code: "PGRST202" });
       const args = keys.map((k, i) => { const at = m.names.indexOf(k); if (at < 0) throw new Error(`Unknown argument ${k}`); return `${q(k)} := $${i + 1}::${m.types[at]}`; }).join(", ");
-      const vals = keys.map((k) => (a[k] !== null && typeof a[k] === "object" ? JSON.stringify(a[k]) : a[k]));
+      const vals = keys.map((k) => (a[k] !== null && typeof a[k] === "object" && !(Array.isArray(a[k]) && m.types[m.names.indexOf(k)].endsWith("[]")) ? JSON.stringify(a[k]) : a[k]));
       text = (await c.query(`select ${m.proretset ? "coalesce(json_agg(r), '[]')" : "to_json(r)"}::text j from public.${q(fn)}(${args}) r`, vals)).rows[0].j;
       if (m.ret === "void") text = "";
     } else {

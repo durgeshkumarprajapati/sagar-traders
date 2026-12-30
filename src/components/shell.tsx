@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from
 import { setLanguage } from "@/app/actions/auth";
 import { useT } from "./i18n";
 import { useCart } from "./cart-store";
-import { BellIcon, CartIcon, CloseIcon, HomeIcon, LOGO, MenuIcon, MoonIcon, OrdersIcon, RupeeIcon, SunIcon, TagIcon, UserIcon } from "./icons";
+import { BellIcon, CartIcon, ChartIcon, CloseIcon, HomeIcon, LOGO, MenuIcon, MoonIcon, OrdersIcon, RupeeIcon, SunIcon, TagIcon, UserIcon } from "./icons";
 import { BAR } from "@/lib/theme";
 import type { Role } from "@/lib/types";
 import type { Key } from "@/lib/i18n";
@@ -45,8 +45,8 @@ function ThemeSwitch({ dark: first }: { dark: boolean }) {
 }
 
 const TABS: Record<"admin" | "supplier", [string, Key][]> = {
-  admin: [["/admin", "nav_today"], ["/admin/dashboard", "nav_dashboard"], ["/admin/orders", "nav_orders"], ["/admin/settlements", "nav_settle"], ["/admin/reports", "nav_reports"], ["/admin/requests", "nav_requests"], ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/settings", "nav_settings"]],
-  supplier: [["/supplier", "nav_orders"], ["/supplier/rates", "nav_rates"], ["/supplier/payouts", "nav_payouts"], ["/about", "nav_about"]],
+  admin: [["/admin", "nav_today"], ["/admin/dashboard", "nav_dashboard"], ["/admin/orders", "nav_orders"], ["/admin/settlements", "nav_settle"], ["/admin/reports", "nav_reports"], ["/admin/requests", "nav_requests"], ["/admin/bulk", "nav_bulk"], ["/admin/problems", "nav_problems"], ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/settings", "nav_settings"]],
+  supplier: [["/supplier", "nav_orders"], ["/supplier/dashboard", "nav_dashboard"], ["/supplier/rates", "nav_rates"], ["/supplier/bulk", "nav_bulk"], ["/supplier/payouts", "nav_payouts"], ["/about", "nav_about"]],
 };
 
 /** The bell. Its number follows every page change, every new push, and every notification that is opened. */
@@ -121,7 +121,7 @@ export function Header({ name, role, unread, dark }: { dark: boolean; name: stri
 type Item = [href: string, label: Key, icon: typeof HomeIcon];
 const BOTTOM: Record<"customer" | "supplier", Item[]> = {
   customer: [["/", "nav_home", HomeIcon], ["/cart", "nav_cart", CartIcon], ["/orders", "nav_orders", OrdersIcon], ["/account", "nav_account", UserIcon]],
-  supplier: [["/supplier", "nav_orders", OrdersIcon], ["/supplier/rates", "nav_rates", TagIcon], ["/supplier/payouts", "nav_payouts", RupeeIcon], ["/account", "nav_account", UserIcon]],
+  supplier: [["/supplier", "nav_orders", OrdersIcon], ["/supplier/rates", "nav_rates", TagIcon], ["/supplier/dashboard", "nav_dashboard", ChartIcon], ["/supplier/payouts", "nav_payouts", RupeeIcon], ["/account", "nav_account", UserIcon]],
 };
 
 /** Phone menu for clients and suppliers. The admin has a side menu instead. */
@@ -134,7 +134,7 @@ export function BottomNav({ role }: { role: Role | null }) {
       <nav className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-deep pb-[env(safe-area-inset-bottom)] md:hidden print:hidden" aria-label={t("main_menu")}>
         {items.map(([h, k, Icon]) => (
           <Link key={h} href={h === "/account" && !role ? "/login" : h} aria-current={on(h) || (h === "/account" && path === "/login") ? "page" : undefined} className={cell}>
-            <Icon /><span className="max-w-full truncate">{t(k)}</span>{h === "/cart" && n > 0 && <span className="num absolute top-1 left-1/2 ml-1.5 rounded-full border-2 border-white bg-lift px-1.5 text-xs leading-4 font-bold">{n}</span>}
+            <Icon /><span className="-mt-1.5 max-w-full truncate pt-1.5">{t(k)}</span>{h === "/cart" && n > 0 && <span className="num absolute top-1 left-1/2 ml-1.5 rounded-full border-2 border-white bg-lift px-1.5 text-xs leading-4 font-bold">{n}</span>}
           </Link>
         ))}
       </nav>

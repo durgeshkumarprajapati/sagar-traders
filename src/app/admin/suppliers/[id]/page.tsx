@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { RateForm } from "./rate-form";
 import { saveSupplier, saveSupplierLogin } from "@/app/actions/admin";
-import { ActionForm, Area, Check, Field, Submit } from "@/components/form";
-import { Empty, Page } from "@/components/ui";
+import { setClosed } from "@/app/actions/supplier";
+import { ActionButton, ActionForm, Area, Check, Field, Submit } from "@/components/form";
+import { Empty, Notice, Page } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
 import { db, run } from "@/lib/db";
-import { fromPaise, money } from "@/lib/format";
+import { dateTime, fromPaise, money } from "@/lib/format";
 import { pick, type Key } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
 import { getSettings } from "@/lib/settings";
@@ -26,6 +27,7 @@ export default async function SupplierPage({ params }: PageProps<"/admin/supplie
   const free = mats.filter((m) => !offers.some((o) => o.material_id === m.id)).map((m) => ({ id: m.id, name: `${pick(l, m.name_en, m.name_hi)} (${t(`u_${m.unit}` as Key)})` }));
   return (
     <Page title={s?.name ?? t("add_supplier")}>
+      {s?.paused_at && <div className="mb-6"><Notice><p className="mb-3">{t("supplier_is_closed", { d: dateTime(s.paused_at, l) })}</p><ActionButton action={setClosed.bind(null, s.id, false)}>{t("open_again")}</ActionButton></Notice></div>}
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-start">
         {s && <section className="panel lg:col-span-2"><h2>{t("rates_title")}</h2><p className="mb-3 max-w-prose">{t("rates_help")}</p>
           {!offers.length && <Empty text={t("no_rates_admin")} />}

@@ -1,7 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { db, run } from "./db";
-import type { OrderEvent, OrderItem, OrderRow, Payment, Proof } from "./types";
+import type { OrderEvent, OrderItem, OrderRow, Payment, Problem, Proof } from "./types";
 
 export type Refused = { id: number; at: string; reason: string; order: Pick<OrderRow, "id" | "order_no" | "delivery_type" | "pincode">; items: Pick<OrderItem, "name_en" | "name_hi" | "qty" | "unit">[] };
 /** Orders this supplier refused, also after they went to someone else. Leaves out the client's details and any amounts, which now belong to the new supplier. */
@@ -33,3 +33,13 @@ export async function loadOrder(id: string, who: { customer_id: string } | { sup
   ]);
   return { o, items, events, payments, proofs };
 }
+
+/** Problems reported on an order. An order page always opens, so a failure here only leaves this part out. */
+export async function problemsOf(orderId: string): Promise<Problem[]> {
+  const { data, error } = await db().from("order_problems").select("*").eq("order_id", orderId).order("created_at", { ascending: false });
+  if (error) console.error("Problems not loaded", error.message);
+  return (data as Problem[] | null) ?? [];
+}
+/** The same rule as report_problem() in the database: on the way, or delivered less than 24 hours ago, and nothing already open. */
+export const canReport = (o: Pick<OrderRow, "status" | "delivered_at">, list: Problem[]) =>
+  !list.some((p) => p.status === "open") && (o.status === "dispatched" || (o.status === "delivered" && !!o.delivered_at && Date.now() - Date.parse(o.delivered_at) < 864e5));

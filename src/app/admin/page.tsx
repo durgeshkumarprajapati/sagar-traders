@@ -18,8 +18,9 @@ export const generateMetadata = async () => ({ title: (await getT()).t("nav_toda
 export default async function Dashboard() {
   await requireRole("admin", "/admin");
   const { t, l } = await getT();
-  const [d, active, refused, all, waiting, s] = await Promise.all([rpc<Stats>("admin_dashboard", { p_day: todayIST() }), run<OrderRow[]>(db().from("order_list").select("*").in("status", ["placed", "accepted", "dispatched"]).order("placed_at", { ascending: false }).limit(50)),
-    run<OrderRow[]>(db().from("order_list").select("*").eq("status", "rejected").gt("refund_due", 0).limit(50)), rpc<Report>("admin_report", { p_from: null, p_to: todayIST() }), db().from("offer_requests").select("id", { count: "exact", head: true }).eq("status", "pending"), getSettings()]);
+  const [d, active, refused, all, waiting, s, bulk, problems] = await Promise.all([rpc<Stats>("admin_dashboard", { p_day: todayIST() }), run<OrderRow[]>(db().from("order_list").select("*").in("status", ["placed", "accepted", "dispatched"]).order("placed_at", { ascending: false }).limit(50)),
+    run<OrderRow[]>(db().from("order_list").select("*").eq("status", "rejected").gt("refund_due", 0).limit(50)), rpc<Report>("admin_report", { p_from: null, p_to: todayIST() }), db().from("offer_requests").select("id", { count: "exact", head: true }).eq("status", "pending"), getSettings(),
+    db().from("bulk_request_list").select("id", { count: "exact", head: true }).eq("status", "open").gt("quotes_waiting", 0).is("order_id", null), db().from("order_problems").select("id", { count: "exact", head: true }).eq("status", "open")]);
   const late = (o: OrderRow) => !!o.waiting_since && waited(o.waiting_since, t, o.delivery_type === "urgent").late, silent = active.filter(late).length;
   const first = (o: OrderRow) => (o.status === "rejected" ? 2 : late(o) ? 1 : 0);
   const open = [...refused, ...active].sort((a, b) => first(b) - first(a) || Number(b.delivery_type === "urgent") - Number(a.delivery_type === "urgent"));
@@ -34,6 +35,8 @@ export default async function Dashboard() {
       <div className="mb-6 space-y-3">
         {live.razorpayTest() && <Notice>{t("test_mode")}</Notice>}
         {!!waiting.count && <Notice>{t("requests_waiting", { n: waiting.count })} <Link className="link font-semibold" href="/admin/requests">{t("open_them")}</Link></Notice>}
+        {!!problems.count && <Notice>{t("problems_waiting", { n: problems.count })} <Link className="link font-semibold" href="/admin/problems">{t("open_them")}</Link></Notice>}
+        {!!bulk.count && <Notice>{t("bulk_waiting", { n: bulk.count })} <Link className="link font-semibold" href="/admin/bulk">{t("open_them")}</Link></Notice>}
         {silent > 0 && <Notice>{t("silent_orders", { n: silent })} <Link className="link font-semibold" href="/admin/orders?s=placed">{t("open_them")}</Link></Notice>}
         {d.refund_due > 0 && <Notice>{t("refunds_waiting", { n: d.refund_due })} <Link className="link font-semibold" href="/admin/orders?s=refund">{t("open_them")}</Link></Notice>}
         {missing.length > 0 && <details className="panel"><summary className="font-semibold">{t("setup_left", { n: missing.length })}</summary><ul className="mt-2 list-disc space-y-1 pl-6">{missing.map((k) => <li key={k}>{t(k)}</li>)}</ul></details>}

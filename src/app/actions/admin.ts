@@ -7,7 +7,7 @@ import { f, parse, safe } from "@/lib/action";
 import { getT } from "@/lib/locale";
 import { dropPhotos, productPhoto } from "@/lib/photo";
 import { UNITS, money } from "@/lib/format";
-import { notify, notifyNewOrder, notifyOrder, notifyTakenBack, supplierUsers } from "@/lib/notify";
+import { notify, notifyNewOrder, notifyOrder, notifyRateDrop, notifyTakenBack, supplierUsers } from "@/lib/notify";
 import type { ActionResult, Profile } from "@/lib/types";
 
 const saved = async (redirect?: string): Promise<ActionResult> => ({ ok: true, message: (await getT()).t("saved"), redirect });
@@ -61,6 +61,7 @@ export async function saveOffer(supplierId: string, offerId: string, fd: FormDat
       try { await run(db().from("offers").insert({ ...v, supplier_id: supplierId, material_id })); }
       catch (e) { throw e instanceof AppError && e.code === "DUPLICATE" ? new AppError("OFFER_EXISTS") : e; }
     } else await run(db().from("offers").update(v).eq("id", offerId).eq("supplier_id", supplierId));
+    after(async () => notifyRateDrop(offerId === "new" ? String(fd.get("material_id")) : (await run<{ material_id: string } | null>(db().from("offers").select("material_id").eq("id", offerId).maybeSingle()))?.material_id));
     return saved();
   });
 }

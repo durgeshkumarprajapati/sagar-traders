@@ -18,6 +18,28 @@ export async function getOffers(ids: string[]): Promise<PublicOffer[]> {
   return run<PublicOffer[]>(db().from("public_offers").select("*").in("id", ok.data));
 }
 
+/** What to put in the cart to repeat an order, at today's rates. A material its supplier no longer has comes from the cheapest supplier who has it. */
+export async function orderAgain(orderId: string): Promise<ActionResult> {
+  return safe(async () => {
+    const me = await assertRole("customer");
+    const o = await run<{ id: string } | null>(db().from("orders").select("id").eq("id", z.uuid().parse(orderId)).eq("customer_id", me.id).maybeSingle());
+    if (!o) throw new AppError("ORDER_NOT_FOUND");
+    const items = await run<{ offer_id: string; qty: number }[]>(db().from("order_items").select("offer_id,qty").eq("order_id", o.id));
+    const were = await run<{ id: string; material_id: string }[]>(db().from("offers").select("id,material_id").in("id", items.map((i) => i.offer_id)));
+    const now = await run<PublicOffer[]>(db().from("public_offers").select("*").in("material_id", were.map((x) => x.material_id)).eq("in_stock", true).order("sell_price"));
+    let missing = 0, moved = 0;
+    const lines = items.flatMap((i) => {
+      const material = were.find((x) => x.id === i.offer_id)?.material_id, same = now.find((x) => x.id === i.offer_id), n = same ?? now.find((x) => x.material_id === material);
+      if (!n) { missing++; return []; }
+      if (!same) moved++;
+      return [{ offerId: n.id, qty: Math.max(Number(i.qty), Number(n.min_qty)) }];
+    });
+    if (!lines.length) throw new AppError("NOTHING_AVAILABLE");
+    const { t } = await getT();
+    return { ok: true, message: missing ? t("again_missing", { n: missing }) : moved ? t("again_moved", { n: moved }) : t("again_done"), data: lines };
+  });
+}
+
 export type Checkout = Awaited<ReturnType<typeof openPayment>>;
 
 const orderSchema = z.object({
@@ -30,14 +52,20 @@ const orderSchema = z.object({
   pay_now: f.rupees(),
   contact_name: f.text(80, 2), contact_phone: f.phone, address: f.text(300, 8), landmark: f.optional(120), pincode: f.pincode,
   note: f.optional(500), buyer_gstin: f.gstin,
+  deliver_on: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/, "v_day").default(""), deliver_slot: z.enum(["", "morning", "afternoon", "evening"], "v_choose").default(""),
+  quote_id: z.uuid().optional(), site_id: z.uuid().optional(),
 });
 
 export async function placeOrder(input: Record<string, unknown>): Promise<ActionResult> {
   return safe(async () => {
     const me = await assertRole("customer");
-    const v = orderSchema.parse(input);
+    const { quote_id, site_id, ...v } = orderSchema.parse(input);
     await limit("order", 20, 3600, me.id);
-    const orderId = await rpc<string>("place_order", { p_customer: me.id, p: v });
+    const orderId = quote_id ? await rpc<string>("place_bulk_order", { p_customer: me.id, p: { ...v, quote_id } }) : await rpc<string>("place_order", { p_customer: me.id, p: v });
+    if (site_id) after(async () => { // only for the expense report, so a failure never touches the order
+      const own = await db().from("client_sites").select("id").eq("id", site_id).eq("customer_id", me.id).maybeSingle();
+      if (own.data) await db().from("orders").update({ site_id }).eq("id", orderId).eq("customer_id", me.id);
+    });
     let checkout: Checkout | null = null, problem = "";
     try { checkout = await openPayment(orderId, me.id); } catch (e) {
       if (!(e instanceof AppError)) console.error("Could not open payment", e);

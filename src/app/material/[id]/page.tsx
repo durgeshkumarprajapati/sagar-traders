@@ -1,4 +1,7 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { followRate } from "@/app/actions/alerts";
+import { ActionButton } from "@/components/form";
 import { AddToCart } from "./add";
 import { MaterialArt, TruckIcon } from "@/components/icons";
 import { Empty, Page, Rating, Stars } from "@/components/ui";
@@ -18,7 +21,8 @@ export async function generateMetadata({ params }: PageProps<"/material/[id]">) 
 }
 
 export default async function MaterialPage({ params, searchParams }: PageProps<"/material/[id]">) {
-  if ((await getProfile())?.role === "supplier") redirect("/supplier/rates"); // not other suppliers' rates
+  const me = await getProfile();
+  if (me?.role === "supplier") redirect("/supplier/rates"); // not other suppliers' rates
   const m = await load((await params).id);
   if (!m) notFound();
   const sort = (await searchParams).sort === "rating" ? "rating" : "price";
@@ -26,6 +30,8 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
   const offers = await run<PublicOffer[]>(db().from("public_offers").select("*").eq("material_id", m.id).order("in_stock", { ascending: false }).order(sort === "rating" ? "rating" : "sell_price", { ascending: sort === "price" }).order("sell_price"));
   const reviews = offers.length ? await run<{ id: string; supplier_id: string; rating: number; comment: string; created_at: string; customer_name: string }[]>(
     db().from("review_list").select("id,supplier_id,rating,comment,created_at,customer_name").in("supplier_id", offers.map((o) => o.supplier_id)).eq("is_hidden", false).neq("comment", "").order("created_at", { ascending: false }).limit(60)) : [];
+  // Not fatal: this page must open even if alerts are not set up in the database yet.
+  const follows = me?.role === "customer" && !!(await db().from("price_alerts").select("material_id").eq("customer_id", me.id).eq("material_id", m.id).maybeSingle()).data;
   const unit = t(`u_${m.unit}` as Key), best = Math.min(...offers.filter((o) => o.in_stock).map((o) => o.sell_price));
   return (
     <Page title={<span className="flex items-center gap-4">{!m.image_url && <MaterialArt slug={offers[0]?.category_slug ?? ""} className="size-16 md:size-20" />}{pick(l, m.name_en, m.name_hi)}</span>}
@@ -34,6 +40,10 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
       {m.image_url && <a href={m.image_url} target="_blank" rel="noreferrer" className="mb-5 block w-fit"><img src={m.image_url} alt={pick(l, m.name_en, m.name_hi)} className="h-52 max-w-full rounded-md bg-board object-contain md:h-72" /></a>}
       {pick(l, m.description_en, m.description_hi) && <p className="-mt-2 mb-5 max-w-prose">{pick(l, m.description_en, m.description_hi)}</p>}
       <p className="mb-3 text-lg">{t(offers.length === 1 ? "compare_one" : "compare_n", { n: offers.length })}</p>
+      {me?.role !== "admin" && <div className="mb-5 flex flex-wrap gap-2">
+        {!me ? <Link className="btn btn-small" href={`/login?next=${encodeURIComponent(`/material/${m.id}`)}`}>{t("follow_on")}</Link>
+          : <ActionButton key={String(follows)} className="btn btn-small" action={followRate.bind(null, m.id, !follows)}>{t(follows ? "follow_off" : "follow_on")}</ActionButton>}
+        <Link className="btn btn-small" href={`/bulk?m=${m.id}`}>{t("bulk_ask")}</Link></div>}
       {!offers.length && <Empty text={t("no_supplier_now")} href="/search" cta={t("see_all_materials")} />}
       <ul className="space-y-3">
         {offers.map((o) => {
@@ -47,7 +57,7 @@ export default async function MaterialPage({ params, searchParams }: PageProps<"
                   <p className="mt-1.5 flex items-start gap-2"><TruckIcon className="mt-0.5 size-5" /><span>{t("eta_normal", { h: o.normal_hours, fee: o.delivery_fee ? money(o.delivery_fee) : t("free") })}{o.offers_urgent && <><br />{t("eta_urgent", { h: o.urgent_hours, fee: money(o.delivery_fee + o.urgent_fee) })}</>}</span></p>
                 </div>
                 <div className="md:text-right"><span className="rate text-4xl leading-none">{money(o.sell_price)}</span> <span>{t("per_unit", { unit })}</span><span className="num block">{t("min_order", { q: qtyText(o.min_qty), unit: unitFor(t, m.unit, o.min_qty) })}</span><span className="num block">{t("rate_updated", { d: dateOnly(o.updated_at, l) })}</span></div>
-                {o.in_stock ? <AddToCart offerId={o.id} min={Number(o.min_qty)} decimal={DECIMAL_UNITS.includes(m.unit)} unit={unit} /> : <b>{t("out_of_stock")}</b>}
+                {o.in_stock ? <AddToCart offerId={o.id} min={Number(o.min_qty)} decimal={DECIMAL_UNITS.includes(m.unit)} unit={unit} /> : <b>{t(o.supplier_closed ? "closed_now" : "out_of_stock")}</b>}
               </div>
               {own.length > 0 && <details className="mt-3 border-t border-line pt-3"><summary className="font-semibold">{t("read_reviews", { n: own.length })}</summary>
                 <ul className="rows mt-2">{own.map((r) => <li key={r.id} className="py-3"><p className="flex flex-wrap items-center gap-2"><Stars value={r.rating} t={t} /><b>{r.customer_name.split(" ")[0]}</b><span className="num">{dateTime(r.created_at, l)}</span></p><p className="mt-1 max-w-prose">{r.comment}</p></li>)}</ul></details>}

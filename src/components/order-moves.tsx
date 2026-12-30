@@ -8,7 +8,8 @@ import type { OrderStatus } from "@/lib/types";
 
 /** The next step for a supplier or the admin. */
 export function OrderMoves({ id, status, due, admin }: { id: string; status: OrderStatus; due: number; admin: boolean }) {
-  const { t } = useT(), [stop, setStop] = useState(false);
+  const { t } = useT(), [stop, setStop] = useState(false), [why, setWhy] = useState("");
+  const quick = (["why_stock", "why_far", "why_vehicle", "why_rate"] as const).map((k) => t(k));
   const canStop = admin ? ["pending_payment", "placed", "accepted", "dispatched", "rejected"].includes(status) : status === "placed";
   if (!canStop && !["accepted", "dispatched"].includes(status)) return null;
   return (
@@ -25,7 +26,8 @@ export function OrderMoves({ id, status, due, admin }: { id: string; status: Ord
         </ActionForm>
       )}
       {canStop && !stop && <button type="button" className="btn w-full" onClick={() => setStop(true)}>{t(admin ? "cancel_order" : "reject_order")}</button>}
-      {canStop && stop && <ActionForm action={(fd) => moveOrder(id, admin ? "cancelled" : "rejected", fd)}><Area name="note" label={t("f_reason")} hint={t("reason_hint")} maxLength={300} /><div className="flex flex-wrap gap-2"><Submit>{t(admin ? "cancel_order" : "reject_order")}</Submit><button type="button" className="btn" onClick={() => setStop(false)}>{t("go_back")}</button></div></ActionForm>}
+      {canStop && stop && <ActionForm action={(fd) => moveOrder(id, admin ? "cancelled" : "rejected", fd)}>{!admin && <div role="group" aria-label={t("quick_reasons")}><p className="mb-2 font-semibold">{t("quick_reasons")}</p><div className="flex flex-wrap gap-2">{quick.map((q) => <button key={q} type="button" aria-pressed={why.startsWith(q)} onClick={() => setWhy((w) => (!w.trim() || quick.includes(w) ? q : w.startsWith(q) ? w : `${q}. ${w}`.slice(0, 300)))} className="btn btn-small aria-pressed:border-white aria-pressed:bg-deep">{q}</button>)}</div></div>}
+        <Area name="note" label={t(admin ? "f_reason" : "f_reason_own")} hint={t("reason_hint")} maxLength={300} value={why} onChange={(e) => setWhy(e.target.value)} /><div className="flex flex-wrap gap-2"><Submit>{t(admin ? "cancel_order" : "reject_order")}</Submit><button type="button" className="btn" onClick={() => setStop(false)}>{t("go_back")}</button></div></ActionForm>}
     </section>
   );
 }

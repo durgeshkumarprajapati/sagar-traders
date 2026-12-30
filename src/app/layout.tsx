@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   <div><Brand name={s.business_name} /><p className="mt-2 max-w-prose">{t("footer_line")}</p>
                     {s.phone && <p className="num mt-2"><a className="link inline-block py-2" href={`tel:+91${s.phone}`}>+91 {s.phone}</a></p>}</div>
                   <nav className="flex flex-col items-start" aria-label={s.business_name}>
-                    <Link className="link py-2" href="/about">{t("nav_about")}</Link><Link className="link py-2" href={supplier ? "/supplier/rates" : "/search"}>{t("nav_materials")}</Link><Link className="link py-2" href="/legal/terms">{t("legal_terms")}</Link>
+                    <Link className="link py-2" href="/about">{t("nav_about")}</Link><Link className="link py-2" href={supplier ? "/supplier/rates" : "/search"}>{t("nav_materials")}</Link>{!supplier && <Link className="link py-2" href="/calculator">{t("calc_title")}</Link>}<Link className="link py-2" href="/legal/terms">{t("legal_terms")}</Link>
                   </nav>
                   <nav className="flex flex-col items-start" aria-label={t("policies")}>
                     <Link className="link py-2" href="/legal/refunds">{t("legal_refunds")}</Link><Link className="link py-2" href="/legal/delivery">{t("legal_delivery")}</Link><Link className="link py-2" href="/legal/privacy">{t("legal_privacy")}</Link>

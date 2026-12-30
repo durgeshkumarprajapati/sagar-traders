@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Star, WarnIcon } from "./icons";
 import { dateTime, money, qtyText, waLink } from "@/lib/format";
+import { deliverText } from "@/lib/deliver";
 import { pick, unitFor, type Key, type T } from "@/lib/i18n";
 import type { Locale, OrderEvent, OrderItem, OrderRow, OrderStatus, Payment } from "@/lib/types";
 
@@ -34,7 +35,7 @@ export const statusKey = (s: OrderStatus) => `st_${s}` as Key;
 export const Status = ({ s, t }: { s: OrderStatus; t: T }) => <span className={`tag ${["placed", "accepted", "dispatched"].includes(s) ? "tag-solid" : "tag-quiet"}`}>{t(statusKey(s))}</span>;
 export const Urgent = ({ o, t }: { o: Pick<OrderRow, "delivery_type">; t: T }) => (o.delivery_type === "urgent" ? <span className="tag tag-solid border-warn">{t("urgent")}</span> : null);
 
-export function OrderRows({ orders, base, t, l, show }: { orders: OrderRow[]; base: string; t: T; l: Locale; show: "client" | "supplier" | "both" }) {
+export function OrderRows({ orders, base, t, l, show, action }: { orders: OrderRow[]; base: string; t: T; l: Locale; show: "client" | "supplier" | "both"; action?: (o: OrderRow) => React.ReactNode }) {
   return (
     <ul className="rows panel py-0">
       {orders.map((o) => (
@@ -45,7 +46,9 @@ export function OrderRows({ orders, base, t, l, show }: { orders: OrderRow[]; ba
             <span className="line-clamp-2">{pick(l, o.items_en, o.items_hi)}</span>
             <span className="num sm:text-right">{dateTime(o.placed_at ?? o.created_at, l)}</span>
             <span>{show !== "client" && t("from_supplier", { name: pick(l, o.supplier_name, o.supplier_name_hi) })}{show === "both" && ", "}{show !== "supplier" && t("for_client", { name: o.contact_name, phone: o.contact_phone })}</span>
+            {o.deliver_on && ["placed", "accepted", "dispatched"].includes(o.status) && <b className="sm:col-span-2">{t("deliver_on", { d: deliverText(o, t, l) })}</b>}
           </Link>
+          {action?.(o)}
         </li>
       ))}
     </ul>
@@ -136,10 +139,11 @@ export function PaymentsPanel({ o, payments, t, l, admin }: { o: OrderRow; payme
   );
 }
 
-export function Delivery({ o, t, contact }: { o: OrderRow; t: T; contact?: boolean }) {
+export function Delivery({ o, t, l, contact }: { o: OrderRow; t: T; l: Locale; contact?: boolean }) {
   return (
     <section className="panel">
       <h2 className="mb-2">{t("deliver_to")}</h2>
+      {o.deliver_on && <p className="mb-3 rounded-md border-2 border-white bg-deep px-3 pt-2 pb-1.5 font-bold">{t("deliver_on", { d: deliverText(o, t, l) })}</p>}
       <p className="text-lg font-bold">{o.contact_name}</p>
       <p className="num"><a className="link" href={`tel:+91${o.contact_phone}`}>+91 {o.contact_phone}</a></p>
       <p className="mt-2 whitespace-pre-line">{o.address}</p>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { sendRequest, withdrawRequest } from "@/app/actions/offers";
+import { setStock } from "@/app/actions/supplier";
 import { ActionButton, ActionForm, Field, PhotoField, Submit } from "@/components/form";
 import { MaterialArt } from "@/components/icons";
 import { Empty, Page } from "@/components/ui";
@@ -30,7 +31,8 @@ export default async function Rates() {
       <h2 className="mb-3">{t("live_rates")}</h2>
       {list.length ? <ul className="rows rounded-md border-2 border-white bg-board">{list.map((o) => {
         const unit = t(`u_${o.unit}` as Key), open = waiting.some((r) => r.material_id === o.material_id);
-        return <li key={o.id} className="px-4 py-3"><div className="flex items-center gap-3"><MaterialArt slug={o.category_slug} src={o.image_url} className="size-14" /><span className="min-w-0 flex-1"><b className="block text-lg">{Name(o)}</b>{t("min_order", { q: qtyText(o.min_qty), unit: unitFor(t, o.unit, o.min_qty) })}{!o.in_stock && `. ${t("out_of_stock")}`}</span><span className="shrink-0 text-right"><span className="rate block text-2xl">{money(o.supplier_rate)}</span>{t("per_unit", { unit })}</span></div>
+        return <li key={o.id} className="px-4 py-3"><div className="flex items-center gap-3"><MaterialArt slug={o.category_slug} src={o.image_url} className="size-14" /><span className="min-w-0 flex-1"><b className="block text-lg">{Name(o)}</b>{t("min_order", { q: qtyText(o.min_qty), unit: unitFor(t, o.unit, o.min_qty) })}{!o.in_stock && <span className="tag mt-1 flex w-fit border-warn">{t("out_of_stock")}</span>}</span><span className="shrink-0 text-right"><span className="rate block text-2xl">{money(o.supplier_rate)}</span>{t("per_unit", { unit })}</span></div>
+          <div className="mt-2"><ActionButton className="btn btn-small" action={setStock.bind(null, o.id, !o.in_stock)}>{t(o.in_stock ? "mark_out" : "mark_in")}</ActionButton></div>
           {open ? <p className="mt-1 font-semibold">{t("change_waiting")}</p> : <details className="mt-1"><summary className="py-1 font-semibold">{t("change_rate")}</summary>
             <ActionForm action={sendRequest.bind(null, o.material_id)} className="space-y-4 pt-2 pb-3"><div className="grid gap-4 sm:grid-cols-2"><Field name="supplier_rate" label={t("f_new_rate", { unit })} defaultValue={fromPaise(o.supplier_rate)} inputMode="decimal" /><Field name="min_qty" label={t("f_min_qty")} defaultValue={Number(o.min_qty)} inputMode="decimal" /></div><PhotoField label={t("f_photo_opt")} hint={t(o.image_url ? "photo_has_hint" : "photo_new_hint")} current={o.image_url} /><p>{t("old_rate_stays")}</p><Submit>{t("send_for_approval")}</Submit></ActionForm></details>}</li>;
       })}</ul> : <Empty text={t("no_rates")} href="/supplier/rates/new" cta={t("add_product")} />}

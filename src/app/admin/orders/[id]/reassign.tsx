@@ -9,11 +9,11 @@ import type { Locale, OrderItem, OrderRow, ReassignOption, Supplier } from "@/li
 /** Suppliers who have everything in this order at a listed rate, best margin first, then anyone else at a rate agreed by phone. */
 export async function Reassign({ o, items, t, l }: { o: OrderRow; items: OrderItem[]; t: T; l: Locale }) {
   const [list, suppliers, mine] = await Promise.all([rpc<ReassignOption[]>("reassign_options", { p_order: o.id }),
-    run<Supplier[]>(db().from("suppliers").select("id,name,name_hi,phone,delivery_fee,urgent_fee").eq("is_active", true).neq("id", o.supplier_id).order("name")),
+    run<Supplier[]>(db().from("suppliers").select("id,name,name_hi,phone,delivery_fee,urgent_fee,paused_at").eq("is_active", true).neq("id", o.supplier_id).order("name")),
     run<{ id: string; material_id: string }[]>(db().from("offers").select("id,material_id").in("id", items.map((i) => i.offer_id)))]);
   const known = await run<{ supplier_id: string; material_id: string; supplier_rate: number }[]>(db().from("offers").select("supplier_id,material_id,supplier_rate").in("material_id", mine.map((x) => x.material_id)));
   const material = new Map(mine.map((x) => [x.id, x.material_id]));
-  const others = suppliers.map((s) => ({ id: s.id, name: pick(l, s.name, s.name_hi), phone: s.phone, delivery: s.delivery_fee + (o.delivery_type === "urgent" ? s.urgent_fee : 0),
+  const others = suppliers.map((s) => ({ id: s.id, name: pick(l, s.name, s.name_hi) + (s.paused_at ? ` (${t("closed_now")})` : ""), phone: s.phone, delivery: s.delivery_fee + (o.delivery_type === "urgent" ? s.urgent_fee : 0),
     rates: Object.fromEntries(items.flatMap((i) => { const k = known.find((x) => x.supplier_id === s.id && x.material_id === material.get(i.offer_id)); return k ? [[i.id, k.supplier_rate]] : []; })) }));
   return (
     <section className="panel" id="reassign">

@@ -248,6 +248,101 @@ describe.skipIf(!url)("database rules", () => {
     expect(now_.delivered).toBe(all.delivered - 1);
     expect(all.settled).toBe(Number((await one<{ s: string }>("select sum(net_amount) s from settlements")).s));
   });
+  describe("easier orders", () => {
+    const day = async (n: number) => (await one<{ d: string }>("select ((now() at time zone 'Asia/Kolkata')::date + $1::int)::text d", [n])).d;
+    it("accepts a delivery day the supplier can meet, and nothing sooner or stranger", async () => {
+      await pool.query("update suppliers set normal_hours=24 where id=$1", [sup]);
+      const id = await place({ deliver_on: await day(3), deliver_slot: "morning" });
+      expect(await one("select deliver_on::text, deliver_slot from order_list where id=$1", [id])).toEqual({ deliver_on: await day(3), deliver_slot: "morning" });
+      for (const bad of [{ deliver_on: await day(0) }, { deliver_on: await day(31) }, { deliver_on: await day(3), deliver_slot: "night" }, { deliver_on: await day(-5) }]) await expect(place(bad)).rejects.toThrow("BAD_DELIVERY_DAY");
+      expect(await one("select deliver_on, deliver_slot from orders where id=$1", [await place({ deliver_on: "", deliver_slot: "evening" })])).toEqual({ deliver_on: null, deliver_slot: "" });
+      expect(await one("select deliver_on, deliver_slot from orders where id=$1", [await place()])).toEqual({ deliver_on: null, deliver_slot: "" }); // the earlier app version sends neither
+    });
+    it("stops new orders while a supplier is closed, and lets open ones carry on", async () => {
+      const open = await place(); await pay(open);
+      const seen = () => one<{ n: number; c: number }>("select count(*) filter (where in_stock)::int n, count(*) filter (where supplier_closed)::int c from public_offers where supplier_id=$1", [sup]);
+      const before = await seen(); await pool.query("update suppliers set paused_at=now() where id=$1", [sup]);
+      await expect(place()).rejects.toThrow("SUPPLIER_CLOSED");
+      const shut = await seen(); expect(shut.n).toBe(0); expect(shut.c).toBeGreaterThan(0);
+      expect((await one<{ n: number }>("select supplier_count n from search_materials('ultratech') limit 1")).n).toBe(2);
+      await move(open, driver, "accepted"); await move(open, admin, "cancelled", { note: "Client asked" });
+      await pool.query("update suppliers set paused_at=null where id=$1", [sup]); expect(await seen()).toEqual(before);
+      await place();
+    });
+    it("keeps the rate date when only the stock changes", async () => {
+      const at = async () => (await one<{ u: string }>("select updated_at::text u from offers where id=$1", [cement])).u, was = await at();
+      await pool.query("update offers set in_stock=false where id=$1", [cement]); await pool.query("update offers set in_stock=true where id=$1", [cement]); expect(await at()).toBe(was);
+      await pool.query("update offers set supplier_rate=supplier_rate+1 where id=$1", [cement]); expect(await at()).not.toBe(was); await pool.query("update offers set supplier_rate=supplier_rate-1 where id=$1", [cement]);
+    });
+    it("shows a supplier only their own money, never the commission", async () => {
+      type D = { earned: number; delivered: number; by_day: { earned: number; delivered: number }[]; materials: { value: number }[]; refused: number };
+      const d = (await one<{ d: D }>("select supplier_dashboard($1, null, (now() at time zone 'Asia/Kolkata')::date) d", [sup])).d;
+      const real = await one<{ e: number; n: number; g: number }>("select coalesce(sum(supplier_total + supplier_delivery_fee),0)::int e, count(*)::int n, coalesce(sum(supplier_total),0)::int g from orders where supplier_id=$1 and status='delivered'", [sup]);
+      expect([d.earned, d.delivered]).toEqual([real.e, real.n]); expect(real.n).toBeGreaterThan(0);
+      expect(d.by_day.reduce((n, x) => n + x.earned, 0)).toBe(real.e); expect(d.materials.reduce((n, x) => n + x.value, 0)).toBe(real.g);
+      expect(d.refused).toBeGreaterThan(0); expect(JSON.stringify(d)).not.toMatch(/commission|sell|total/);
+      expect((await one<{ d: D }>("select supplier_dashboard($1, '2020-01-01', '2020-01-02') d", [sup])).d).toMatchObject({ earned: 0, delivered: 0, by_day: [], materials: [] });
+    });
+  });
+  describe("bulk rates, problems and alerts", () => {
+    const today = "(now() at time zone 'Asia/Kolkata')::date";
+    const ask = async (qty = 500, who = client) => (await one<{ id: string }>("insert into bulk_requests (customer_id, material_id, qty, pincode) values ($1,(select material_id from offers where id=$2),$3,'492001') returning id", [who, cement, qty])).id;
+    const quote = async (r: string, rate = 27000, fee = 100000, days = 3, who = driver) => (await one<{ id: string }>("select send_bulk_quote($1,$2,$3,$4,$5,'') id", [who, r, rate, fee, days])).id;
+    const share = (q: string, c: number | null = 50, why = "", who = admin) => pool.query("select answer_bulk_quote($1,$2,$3,$4)", [who, q, c, why]);
+    const take = async (q: string, over: object = {}, who = client) => (await one<{ id: string }>("select place_bulk_order($1,$2) id", [who, { ...body(), items: undefined, quote_id: q, expected_total: 500 * 27050 + 100000, payment_mode: "full", ...over }])).id;
+    it("turns an agreed bulk rate into an order that pays, delivers and settles like any other", async () => {
+      const r = await ask(), q = await quote(r);
+      await expect(take(q)).rejects.toThrow("QUOTE_CHANGED"); // the admin has not shown it yet
+      await expect(share(q, 50, "", client)).rejects.toThrow("NOT_ALLOWED"); await share(q);
+      await expect(take(q, {}, other)).rejects.toThrow("BULK_CLOSED"); await expect(take(q, { expected_total: 1 })).rejects.toThrow("QUOTE_CHANGED"); await expect(take(q, { pincode: "492004" })).rejects.toThrow("BULK_PIN");
+      await expect(take(q, { payment_mode: "cod", pay_now: 100 })).rejects.toThrow("ADVANCE_TOO_LOW");
+      const key = randomUUID(), id = await take(q, { idempotency_key: key }); expect(await take(q, { idempotency_key: key })).toBe(id);
+      expect(await order(id)).toMatchObject({ status: "pending_payment", total: 13625000, supplier_total: 500 * 27000, commission_total: 500 * 50 });
+      expect((await one<{ s: number }>("select supplier_rate::int s from offers where id=$1", [cement])).s).not.toBe(27000); // the listed rate is untouched
+      await expect(take(q)).rejects.toThrow("BULK_ORDERED"); await expect(quote(r)).rejects.toThrow("BULK_CLOSED");
+      await move(id, client, "cancelled"); const again = await take(q); await pay(again); // cancelled, so the request is free again
+      await move(again, driver, "accepted"); await move(again, driver, "dispatched"); await move(again, driver, "delivered", { code: (await one<{ c: string }>("select delivery_code c from orders where id=$1", [again])).c });
+      expect((await one<{ order_status: string }>("select order_status from bulk_request_list where id=$1", [r])).order_status).toBe("delivered");
+    });
+    it("takes the same accept pressed twice at once as one order", async () => {
+      const q = await quote(await ask()); await share(q); const key = randomUUID();
+      const [a, b] = await Promise.all([take(q, { idempotency_key: key }), take(q, { idempotency_key: key })]); expect(a).toBe(b);
+      const two = await quote(await ask()); await share(two);
+      const res = await Promise.allSettled([take(two), take(two)]); expect(res.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      await pool.query("update orders set status='cancelled' where status='pending_payment'");
+    });
+    it("sends a changed quote back to the admin, and lets old ones run out", async () => {
+      const r = await ask(), q = await quote(r); await share(q); expect(await quote(r, 26500)).toBe(q);
+      expect(await one("select status, commission from bulk_quotes where id=$1", [q])).toEqual({ status: "sent", commission: null });
+      await expect(share(q, null, "")).rejects.toThrow("REASON_REQUIRED"); await share(q, null, "Too high"); await quote(r); await share(q);
+      await pool.query(`update bulk_quotes set valid_until=${today}-1 where id=$1`, [q]); await expect(take(q)).rejects.toThrow("QUOTE_EXPIRED");
+      await expect(quote(r, 27000, 0, 99)).rejects.toThrow("BAD_VALID_DAYS"); await expect(quote(r, 27000, 0, 3, client)).rejects.toThrow("NOT_ALLOWED");
+    });
+    it("takes one open problem per order, within a day of delivery", async () => {
+      const id = await place(); await pay(id); const say = (who = client) => one<{ id: string }>("select report_problem($1,$2,'short','2 bags less',array['a.jpg']) id", [who, id]);
+      await expect(say()).rejects.toThrow("STATUS_CHANGED"); await move(id, driver, "accepted"); await move(id, driver, "dispatched"); await expect(say(other)).rejects.toThrow("ORDER_NOT_FOUND");
+      const p = (await say()).id; await expect(say()).rejects.toThrow("PROBLEM_OPEN"); await expect(pool.query("select resolve_problem($1,$2,'refund','x')", [client, p])).rejects.toThrow("NOT_ALLOWED");
+      await pool.query("select resolve_problem($1,$2,'replacement','Sending 2 bags')", [admin, p]); await expect(pool.query("select resolve_problem($1,$2,'refund','x')", [admin, p])).rejects.toThrow("STATUS_CHANGED");
+      await pool.query("update orders set status='delivered', delivered_at=now()-interval '25 hours' where id=$1", [id]); await expect(say()).rejects.toThrow("PROBLEM_LATE");
+    });
+    it("tells followers only when the lowest rate goes down", async () => {
+      const m = (await one<{ m: string }>("select material_id m from offers where id=$1", [cement])).m, low = async () => (await one<{ p: number }>("select min(sell_price)::int p from public_offers where material_id=$1 and in_stock", [m])).p;
+      const start = await low(), drops = async () => (await pool.query("select * from take_rate_drops($1)", [m])).rows as { old_price: string; new_price: string }[];
+      await pool.query("insert into price_alerts (customer_id, material_id, last_price) values ($1,$2,$3)", [client, m, start]); expect(await drops()).toHaveLength(0);
+      await pool.query("update offers set supplier_rate=supplier_rate-500 where id=$1", [cement]); const d = await drops(), now = await low();
+      if (now < start) expect(d.map((x) => [Number(x.old_price), Number(x.new_price)])).toEqual([[start, now]]);
+      expect(now).toBeLessThan(start); expect(await drops()).toHaveLength(0);
+      await pool.query("update offers set supplier_rate=supplier_rate+500 where id=$1", [cement]); expect(await drops()).toHaveLength(0);
+    });
+    it("adds up a client's spending by site, and never shows another client's", async () => {
+      type S = { total: number; delivery_fee: number; site_label: string | null; items: { amount: number }[] }[];
+      const spent = async (who: string) => (await one<{ s: S }>(`select client_spending($1,null,${today}) s`, [who])).s, all = await spent(client);
+      const real = await one<{ t: number; n: number }>("select sum(total)::int t, count(*)::int n from orders where customer_id=$1 and status='delivered'", [client]);
+      expect([all.reduce((n, x) => n + x.total, 0), all.length]).toEqual([real.t, real.n]); for (const x of all) expect(x.items.reduce((n, i) => n + i.amount, x.delivery_fee)).toBe(x.total);
+      await pool.query("insert into client_sites (customer_id,label,contact_name,contact_phone,address,pincode) values ($1,'Home','C','9000000009','Some site address','492001')", [client]);
+      expect((await spent(client)).every((x) => x.site_label === "Home")).toBe(true); expect(await spent(other)).toEqual([]);
+    });
+  });
   it("gives the dashboard numbers that agree with the reports", async () => {
     type A = { by_status: Record<string, number>; modes: Record<string, number>; speeds: Record<string, number>; areas: { orders: number; value: number }[]; materials: { value: number }[]; clients: number; new_clients: number; ratings: number };
     const at = "(now() at time zone 'Asia/Kolkata')::date", a = (await one<{ a: A }>(`select admin_analytics(null, ${at}) a`)).a, r = (await one<{ r: { orders: number; value: number } }>(`select admin_report(null, ${at}) r`)).r;

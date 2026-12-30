@@ -4,16 +4,21 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { finishPayment, placeOrder, type Checkout } from "@/app/actions/orders";
 import { cart, useCart } from "@/components/cart-store";
-import { ActionForm, Area, ErrorBox, Field, Submit } from "@/components/form";
+import { saveSite } from "@/app/actions/sites";
+import { ActionForm, Area, ErrorBox, Field, Select, Submit } from "@/components/form";
 import { useT } from "@/components/i18n";
 import { openRazorpay } from "@/components/pay";
 import { useToast } from "@/components/toast";
 import { useOffers } from "@/components/use-offers";
-import { fromPaise, lineTotal, minAdvance, money, qtyText, toPaise } from "@/lib/format";
+import { deliverText } from "@/lib/deliver";
+import { firstDay, fromPaise, lineTotal, minAdvance, money, qtyText, toPaise, todayIST } from "@/lib/format";
+import { addDays } from "@/lib/period";
 import { pick, unitFor } from "@/lib/i18n";
 
-import type { Pincode } from "@/lib/types";
+import type { Pincode, PublicOffer, Site, Slot } from "@/lib/types";
 
+/** An agreed bulk price. It is bought alone, for the PIN code the supplier quoted for, and the cart is left as it is. */
+type Bulk = { quoteId: string; qty: number; pincode: string; offer: PublicOffer };
 type Last = { contact_name: string; contact_phone: string; address: string; landmark: string; pincode: string; buyer_gstin: string };
 
 function Choice({ name, value, checked, onPick, title, text, price }: { name: string; value: string; checked: boolean; onPick: () => void; title: string; text: string; price?: string }) {
@@ -25,11 +30,14 @@ function Choice({ name, value, checked, onPick, title, text, price }: { name: st
   );
 }
 
-export function CheckoutForm({ supplierId, percent, pincodes, open, last }: { supplierId: string; percent: number; pincodes: Pincode[]; open: boolean; last: Last }) {
+export function CheckoutForm({ supplierId, percent, pincodes, sites, open, last, bulk }: { bulk?: Bulk; supplierId: string; percent: number; pincodes: Pincode[]; sites: Site[]; open: boolean; last: Last }) {
   const { t, l } = useT(), router = useRouter(), toast = useToast();
-  const lines = useCart(), { offers, failed, reload } = useOffers(lines.map((x) => x.offerId));
+  const inCart = useCart(), lines = bulk ? [] : inCart, { offers, failed, reload } = useOffers(lines.map((x) => x.offerId));
   const [speed, setSpeed] = useState<"normal" | "urgent">("normal"), [mode, setMode] = useState<"full" | "cod">("full");
   const [advance, setAdvance] = useState<string | null>(null), [leaving, setLeaving] = useState(false), [pin, setPin] = useState(last.pincode);
+  const [siteId, setSiteId] = useState(() => sites.find((x) => x.address === last.address && x.pincode === last.pincode)?.id ?? ""), [keep, setKeep] = useState(false);
+  const [later, setLater] = useState(false), [day, setDay] = useState(""), [slot, setSlot] = useState<Slot>("");
+  const site = sites.find((x) => x.id === siteId), to = site ?? (siteId === "new" ? { ...last, address: "", landmark: "", pincode: bulk?.pincode ?? "" } : last);
   const area = pincodes.find((p) => p.pincode === pin);
   const key = useRef<{ sig: string; id: string }>(undefined);
 
@@ -37,11 +45,14 @@ export function CheckoutForm({ supplierId, percent, pincodes, open, last }: { su
   if (!open) return <ErrorBox>{t("err_ORDERS_CLOSED")}</ErrorBox>;
   if (failed && !offers) return <><ErrorBox>{t("err_OFFLINE")}</ErrorBox><button type="button" className="btn mt-4" onClick={reload}>{t("try_again")}</button></>;
   if (!offers && lines.length) return <p role="status">{t("loading")}</p>;
-  const mine = lines.flatMap((x) => { const o = offers?.find((y) => y.id === x.offerId && y.supplier_id === supplierId && y.in_stock); return o ? [{ ...x, o }] : []; });
+  const mine = bulk ? [{ offerId: bulk.offer.id, qty: bulk.qty, o: bulk.offer }] : lines.flatMap((x) => { const o = offers?.find((y) => y.id === x.offerId && y.supplier_id === supplierId && y.in_stock); return o ? [{ ...x, o }] : []; });
+  const shut = offers?.find((o) => o.supplier_id === supplierId && o.supplier_closed);
+  if (!mine.length && shut) return <><ErrorBox>{t("cart_closed", { name: pick(l, shut.supplier_name, shut.supplier_name_hi) })}</ErrorBox><Link href="/cart" className="btn btn-main mt-4">{t("open_cart")}</Link></>;
   if (!mine.length) return <div className="panel py-9"><p className="text-lg">{t("err_EMPTY_CART")}</p><Link href="/cart" className="btn btn-main mt-4">{t("open_cart")}</Link></div>;
 
   const s = mine[0].o, urgent = speed === "urgent" && s.offers_urgent;
   const items = mine.reduce((n, x) => n + lineTotal(x.qty, x.o.sell_price), 0), fee = s.delivery_fee + (urgent ? s.urgent_fee : 0), total = items + fee;
+  const first = firstDay(s.normal_hours), lastDay = addDays(todayIST(), 30), pickDay = later && !urgent && first <= lastDay;
   const least = minAdvance(total, percent), typed = advance === null ? least : (toPaise(advance) ?? 0), payNow = mode === "full" ? total : typed;
 
   const submit = (fd: FormData) => {
@@ -49,16 +60,21 @@ export function CheckoutForm({ supplierId, percent, pincodes, open, last }: { su
       ...Object.fromEntries(["contact_name", "contact_phone", "address", "landmark", "pincode", "note", "buyer_gstin"].map((k) => [k, String(fd.get(k) ?? "")])),
       supplier_id: supplierId, items: mine.map((x) => ({ offer_id: x.offerId, qty: x.qty })), expected_total: total,
       payment_mode: mode, delivery_type: urgent ? "urgent" : "normal", pay_now: mode === "full" ? fromPaise(total) : (advance ?? fromPaise(least)),
+      deliver_on: pickDay ? day || "-" : "", deliver_slot: pickDay ? slot : "", ...(bulk && { quote_id: bulk.quoteId }), ...(site && { site_id: site.id }),
     };
     // The same details pressed twice give the same order; changed details give a new one.
     const sig = JSON.stringify(body);
     if (key.current?.sig !== sig) key.current = { sig, id: crypto.randomUUID() };
-    return placeOrder({ ...body, idempotency_key: key.current.id }).then((r) => { if (!r.ok) reload(); return r; });
+    return placeOrder({ ...body, idempotency_key: key.current.id }).then(async (r) => {
+      if (!r.ok) { if (bulk) router.refresh(); else reload(); }
+      else if (keep && !site) await saveSite("new", fd).catch(() => null); // the order matters more: a site that could not be saved never stops it
+      return r;
+    });
   };
   const done = async (data: unknown) => {
     const { orderId, checkout } = data as { orderId: string; checkout: Checkout | null };
     setLeaving(true);
-    cart.remove(mine.map((x) => x.offerId));
+    if (!bulk) cart.remove(mine.map((x) => x.offerId));
     try {
       const paid = checkout && (await openRazorpay(checkout, t("order_no", { no: checkout.orderNo })));
       if (paid) { const r = await finishPayment(paid); toast(r.ok ? (r.message ?? "") : r.error); }
@@ -71,23 +87,34 @@ export function CheckoutForm({ supplierId, percent, pincodes, open, last }: { su
       <div className="space-y-6">
         <section className="panel space-y-4">
           <h2>{t("deliver_to")}</h2>
+          {sites.length > 0 && <Select name="site" label={t("saved_site")} value={siteId} onChange={(e) => { const id = e.target.value; setSiteId(id); setPin(sites.find((x) => x.id === id)?.pincode ?? bulk?.pincode ?? ""); }}>
+            {siteId === "" && <option value="">{t("last_address")}</option>}{sites.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}<option value="new">{t("other_address")}</option></Select>}
+          <div key={siteId} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field name="contact_name" label={t("f_contact_name")} defaultValue={last.contact_name} autoComplete="name" />
-            <Field name="contact_phone" label={t("f_contact_phone")} defaultValue={last.contact_phone} type="tel" inputMode="tel" autoComplete="tel-national" />
+            <Field name="contact_name" label={t("f_contact_name")} defaultValue={to.contact_name} autoComplete="name" />
+            <Field name="contact_phone" label={t("f_contact_phone")} defaultValue={to.contact_phone} type="tel" inputMode="tel" autoComplete="tel-national" />
           </div>
-          <Area name="address" label={t("f_address")} defaultValue={last.address} autoComplete="street-address" />
+          <Area name="address" label={t("f_address")} defaultValue={to.address} autoComplete="street-address" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field name="landmark" label={t("f_landmark")} defaultValue={last.landmark} />
-            <Field name="pincode" label={t("f_pincode")} defaultValue={last.pincode} inputMode="numeric" maxLength={6} autoComplete="postal-code" list="pins" hint={area ? t("pin_ok", { area: pick(l, area.area_name, area.area_name_hi) || t("raipur") }) : t("pincode_hint")} onChange={(e) => setPin(e.target.value.trim())} />
+            <Field name="landmark" label={t("f_landmark")} defaultValue={to.landmark} />
+            <Field name="pincode" label={t("f_pincode")} defaultValue={to.pincode} inputMode="numeric" maxLength={6} autoComplete="postal-code" list="pins" readOnly={!!bulk} hint={bulk ? t("bulk_pin_hint") : area ? t("pin_ok", { area: pick(l, area.area_name, area.area_name_hi) || t("raipur") }) : t("pincode_hint")} onChange={(e) => setPin(e.target.value.trim())} />
             <datalist id="pins">{pincodes.map((p) => <option key={p.pincode} value={p.pincode}>{pick(l, p.area_name, p.area_name_hi)}</option>)}</datalist>
           </div>
+          </div>
           {/^\d{6}$/.test(pin) && !area && <ErrorBox>{t("err_OUT_OF_AREA")}</ErrorBox>}
+          {!site && <div><label className="flex items-center gap-3 py-1 font-semibold"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />{t("save_site")}</label>
+            {keep && <Field className="mt-2" name="label" label={t("f_site_name")} placeholder={t("site_name_example")} maxLength={40} autoComplete="off" />}</div>}
           <Field name="note" label={t("f_note")} />
           <details><summary className="font-semibold">{t("need_gst_bill")}</summary><Field className="mt-3" name="buyer_gstin" label={t("f_buyer_gstin")} defaultValue={last.buyer_gstin} maxLength={15} autoCapitalize="characters" /></details>
         </section>
         <fieldset className="panel space-y-3"><legend className="float-left mb-3 w-full text-2xl font-bold [font-stretch:85%]">{t("delivery_speed")}</legend><div className="clear-both" />
           <Choice name="speed" value="normal" checked={!urgent} onPick={() => setSpeed("normal")} title={t("normal")} text={t("within_h", { h: s.normal_hours })} price={s.delivery_fee ? money(s.delivery_fee) : t("free")} />
           {s.offers_urgent ? <Choice name="speed" value="urgent" checked={urgent} onPick={() => setSpeed("urgent")} title={t("urgent")} text={t("within_h", { h: s.urgent_hours })} price={money(s.delivery_fee + s.urgent_fee)} /> : <p>{t("no_urgent")}</p>}
+          {!urgent && first <= lastDay && <div className="border-t border-line pt-3">
+            <label className="flex items-center gap-3 py-1 font-semibold"><input type="checkbox" checked={later} onChange={(e) => setLater(e.target.checked)} />{t("choose_day")}</label>
+            {later && <div className="mt-2 grid gap-4 sm:grid-cols-2"><Field name="deliver_on" type="date" label={t("f_day")} hint={t("day_hint", { d: deliverText({ deliver_on: first, deliver_slot: "" }, t, l) })} min={first} max={lastDay} value={day} onChange={(e) => setDay(e.target.value)} />
+              <Select name="deliver_slot" label={t("f_slot")} value={slot} onChange={(e) => setSlot(e.target.value as Slot)}><option value="">{t("slot_any")}</option>{(["morning", "afternoon", "evening"] as const).map((x) => <option key={x} value={x}>{t(`slot_${x}`)}</option>)}</Select></div>}
+          </div>}
         </fieldset>
         <fieldset className="panel space-y-3"><legend className="float-left mb-3 w-full text-2xl font-bold [font-stretch:85%]">{t("how_pay")}</legend><div className="clear-both" />
           <Choice name="mode" value="full" checked={mode === "full"} onPick={() => setMode("full")} title={t("mode_full")} text={t("mode_full_text")} price={money(total)} />
@@ -103,6 +130,7 @@ export function CheckoutForm({ supplierId, percent, pincodes, open, last }: { su
           <div className="flex justify-between text-xl font-bold"><dt>{t("total")}</dt><dd className="rate">{money(total)}</dd></div>
           {mode === "cod" && <div className="flex justify-between"><dt>{t("cash_at_delivery")}</dt><dd className="rate">{money(Math.max(total - typed, 0))}</dd></div>}
         </dl>
+        {pickDay && day && <p className="mt-3 font-semibold">{t("deliver_on", { d: deliverText({ deliver_on: day, deliver_slot: slot }, t, l) })}</p>}
         <Submit className="btn btn-main mt-4 w-full text-lg">{t("pay_amount", { a: money(payNow) })}</Submit>
         <p className="mt-3">{t("agree_line")} <Link href="/legal/terms" className="link">{t("legal_terms")}</Link>, <Link href="/legal/refunds" className="link">{t("legal_refunds")}</Link>.</p>
       </aside>

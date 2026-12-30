@@ -15,7 +15,7 @@ export function CartView() {
   if (failed && !offers) return <><ErrorBox>{t("err_OFFLINE")}</ErrorBox><button type="button" className="btn mt-4" onClick={reload}>{t("try_again")}</button></>;
   if (!offers) return <p role="status">{t("loading")}</p>;
   const by = new Map(offers.map((o) => [o.id, o]));
-  const gone = lines.filter((x) => !by.get(x.offerId)?.in_stock);
+  const closed = lines.filter((x) => by.get(x.offerId)?.supplier_closed), gone = lines.filter((x) => !by.get(x.offerId)?.in_stock && !closed.includes(x));
   // One group per supplier. Not Map.groupBy, which crashes on iPhones older than iOS 17.4.
   const groups = new Map<string, typeof lines>();
   for (const x of lines) {
@@ -25,6 +25,7 @@ export function CartView() {
   return (
     <div className="space-y-6">
       {groups.size > 1 && <p className="max-w-prose">{t("cart_split")}</p>}
+      {closed.length > 0 && <ErrorBox>{t("cart_closed", { name: [...new Set(closed.map((x) => pick(l, by.get(x.offerId)!.supplier_name, by.get(x.offerId)!.supplier_name_hi)))].join(", ") })} <button type="button" className="link font-semibold" onClick={() => cart.remove(closed.map((x) => x.offerId))}>{t("remove_them")}</button></ErrorBox>}
       {gone.length > 0 && <ErrorBox>{t("cart_gone", { n: gone.length })} <button type="button" className="link font-semibold" onClick={() => cart.remove(gone.map((x) => x.offerId))}>{t("remove_them")}</button></ErrorBox>}
       {[...groups].map(([sid, list]) => {
         const s = by.get(list[0].offerId)!, sum = list.reduce((n, x) => n + lineTotal(x.qty, by.get(x.offerId)!.sell_price), 0);

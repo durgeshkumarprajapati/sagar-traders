@@ -97,21 +97,21 @@ export function Field({ label, hint, className, ...rest }: Base & Omit<React.Com
   return <Wrap {...{ id, label, hint, className }} name={rest.name}><input className="input" {...rest} {...aria(id, hint, err)} /></Wrap>;
 }
 /** Product photo with a preview. On a phone the button offers the camera and the gallery. */
-export function PhotoField({ label, hint, current, className }: { label: string; hint?: string; current?: string; className?: string }) {
-  const id = useId(), { t } = useT(), err = use(FormCtx).fields.photo;
+export function PhotoField({ name = "photo", label, hint, current, className }: { name?: string; label: string; hint?: string; current?: string; className?: string }) {
+  const id = useId(), { t } = useT(), err = use(FormCtx).fields[name];
   const input = useRef<HTMLInputElement>(null), url = useRef("");
   const [mine, setMine] = useState(""), [bad, setBad] = useState(false);
   const show = (file?: File) => { if (url.current) URL.revokeObjectURL(url.current); url.current = file ? URL.createObjectURL(file) : ""; setMine(url.current); };
   const clear = () => { if (input.current) input.current.value = ""; show(); };
   const src = mine || current;
   return (
-    <Wrap {...{ id, label, hint, className }} name="photo">
+    <Wrap {...{ id, label, hint, className }} name={name}>
       <div className="flex flex-wrap items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {src && <img src={src} alt={t(mine ? "photo_chosen" : "photo_now")} className="size-28 rounded-md border border-line bg-deep object-contain" onError={() => { if (mine) { clear(); setBad(true); } }} />}
         <div className="flex flex-wrap gap-2">
           <label htmlFor={id} className="btn cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-white">{t(src ? "photo_change" : "photo_choose")}
-            <input ref={input} type="file" name="photo" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { setBad(false); show(e.target.files?.[0]); }} {...aria(id, hint, err)} /></label>
+            <input ref={input} type="file" name={name} accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { setBad(false); show(e.target.files?.[0]); }} {...aria(id, hint, err)} /></label>
           {mine && <button type="button" className="btn" onClick={clear}>{t("photo_undo")}</button>}
         </div>
       </div>

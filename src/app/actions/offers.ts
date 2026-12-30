@@ -6,7 +6,7 @@ import { db, rpc, run } from "@/lib/db";
 import { f, limit, parse, safe } from "@/lib/action";
 import { UNITS } from "@/lib/format";
 import { getT } from "@/lib/locale";
-import { notifyRequest } from "@/lib/notify";
+import { notifyRateDrop, notifyRequest } from "@/lib/notify";
 import { dropPhotos, productPhoto } from "@/lib/photo";
 import type { ActionResult } from "@/lib/types";
 
@@ -60,7 +60,7 @@ export async function approveRequest(requestId: string, isNew: boolean, fd: Form
     const image_url = await productPhoto(fd);
     try { await rpc("approve_offer_request", { p_admin: me.id, p_request: requestId, p_commission: commission, p: { ...details, image_url } }); }
     catch (e) { after(() => dropPhotos(image_url)); throw e; }
-    after(async () => { await notifyRequest(requestId, "offer_approved"); await dropPhotos(before, r?.image_url); }); // whichever photo is not in use now
+    after(async () => { await notifyRequest(requestId, "offer_approved"); await notifyRateDrop(material as string | null); await dropPhotos(before, r?.image_url); }); // whichever photo is not in use now
     return { ok: true, message: (await getT()).t("request_approved") };
   });
 }

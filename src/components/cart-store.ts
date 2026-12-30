@@ -30,6 +30,8 @@ export const cart = {
     const c = read(), had = c.find((x) => x.offerId === offerId);
     write(had ? c.map((x) => (x === had ? { offerId, qty: x.qty + qty } : x)) : [...c, { offerId, qty }]);
   },
+  /** Puts these in with exactly these quantities. Anything else in the cart stays. */
+  put: (lines: CartLine[]) => write([...read().filter((x) => !lines.some((y) => y.offerId === x.offerId)), ...lines]),
   set: (offerId: string, qty: number) => write(read().map((x) => (x.offerId === offerId ? { offerId, qty } : x))),
   remove: (ids: string[]) => write(read().filter((x) => !ids.includes(x.offerId))),
 };

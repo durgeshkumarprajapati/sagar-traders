@@ -16,6 +16,7 @@ export const CheckIcon = (p: P) => <S {...p}><path d="m5 12.500 4.500 4.500L19 7
 export const TruckIcon = (p: P) => <S {...p}><path d="M2.500 6h11v10h-11zM13.500 9.500h4l4 3.500v3h-8z" /><circle cx="7" cy="18" r="1.800" /><circle cx="17" cy="18" r="1.800" /></S>;
 export const RupeeIcon = (p: P) => <S {...p}><path d="M7 4h10M7 8.500h10M7 4h3.500a4.500 4.500 0 0 1 0 9H7l7.500 7.500" /></S>;
 export const TagIcon = (p: P) => <S {...p}><path d="M4 4h8l8 8-8 8-8-8z" /><circle cx="8.500" cy="8.500" r="1.200" /></S>;
+export const ChartIcon = (p: P) => <S {...p}><path d="M4 20h16M7 20v-7M12 20V5M17 20v-10" /></S>;
 export const CloseIcon = (p: P) => <S {...p}><path d="m6 6 12 12M18 6 6 18" /></S>;
 export const SunIcon = (p: P) => <S {...p}><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400" /></S>;
 export const MoonIcon = (p: P) => <S {...p}><path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z" /></S>;

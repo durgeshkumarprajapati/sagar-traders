@@ -28,7 +28,7 @@ export type PublicOffer = {
   id: string; material_id: string; supplier_id: string; sell_price: number; min_qty: number; in_stock: boolean; updated_at: string;
   name_en: string; name_hi: string; brand: string; unit: string; image_url: string; category_slug: string;
   supplier_name: string; supplier_name_hi: string; supplier_address: string; delivery_fee: number; offers_urgent: boolean;
-  urgent_fee: number; normal_hours: number; urgent_hours: number; rating: number; review_count: number;
+  urgent_fee: number; normal_hours: number; urgent_hours: number; rating: number; review_count: number; supplier_closed: boolean;
 };
 export type AdminOffer = {
   id: string; supplier_id: string; material_id: string; supplier_rate: number; commission: number; sell_price: number;
@@ -38,7 +38,14 @@ export type AdminOffer = {
 export type Supplier = {
   id: string; name: string; name_hi: string; contact_name: string; phone: string; address: string; gstin: string; upi_id: string;
   bank_name: string; bank_account: string; bank_ifsc: string; delivery_fee: number; offers_urgent: boolean; urgent_fee: number;
-  normal_hours: number; urgent_hours: number; is_active: boolean;
+  normal_hours: number; urgent_hours: number; is_active: boolean; paused_at: string | null;
+};
+export type Slot = "" | "morning" | "afternoon" | "evening";
+export type Site = { id: string; label: string; contact_name: string; contact_phone: string; address: string; landmark: string; pincode: string };
+export type SupplierNumbers = {
+  first_day: string | null; received: number; delivered: number; earned: number; refused: number; rating: number | null; ratings: number; accept_minutes: number | null;
+  by_day: { day: string; delivered: number; earned: number }[];
+  materials: { name_en: string; name_hi: string; unit: string; qty: number; value: number; orders: number }[];
 };
 export type OrderRow = {
   id: string; order_no: string; customer_id: string; supplier_id: string; status: OrderStatus; payment_mode: "full" | "cod";
@@ -50,7 +57,7 @@ export type OrderRow = {
   created_at: string; placed_at: string | null; delivered_at: string | null;
   supplier_name: string; supplier_name_hi: string; supplier_phone: string; customer_name: string; customer_phone: string; customer_locale: Locale;
   invoice_no: string | null; invoice_token: string | null; customer_sent_at: string | null; supplier_sent_at: string | null; send_error: string | null;
-  items_en: string; items_hi: string; waiting_since: string | null;
+  items_en: string; items_hi: string; waiting_since: string | null; deliver_on: string | null; deliver_slot: Slot;
 };
 export type OrderItem = {
   id: string; offer_id: string; name_en: string; name_hi: string; brand: string; unit: string; qty: number; sell_price: number;
@@ -95,4 +102,21 @@ export type Analytics = {
   materials: { name_en: string; name_hi: string; unit: string; qty: number; value: number; orders: number }[];
   areas: { pincode: string; area_name: string | null; area_name_hi: string | null; orders: number; value: number }[];
   clients: number; new_clients: number; rating: number | null; ratings: number; accept_minutes: number | null; deliver_minutes: number | null;
+};
+export type BulkRequest = {
+  id: string; customer_id: string; material_id: string; qty: number; pincode: string; needed_by: string | null; note: string; status: "open" | "closed"; created_at: string;
+  name_en: string; name_hi: string; unit: string; image_url: string; category_id: string; category_slug: string; customer_name: string; customer_phone: string; customer_locale: Locale;
+  order_id: string | null; order_no: string | null; order_status: OrderStatus | null; quotes_waiting: number; quotes_shared: number;
+};
+export type BulkQuote = {
+  id: string; request_id: string; supplier_id: string; supplier_rate: number; delivery_fee: number; commission: number | null; valid_until: string;
+  note: string; status: "sent" | "shared" | "declined"; reason: string; created_at: string;
+};
+export type Problem = {
+  id: string; order_id: string; kind: "short" | "damaged" | "wrong" | "other"; details: string; photos: string[]; status: "open" | "resolved";
+  outcome: "replacement" | "refund" | "no_action" | null; reply: string; created_at: string; resolved_at: string | null;
+};
+export type Spent = {
+  id: string; order_no: string; day: string; supplier_name: string; supplier_name_hi: string; address: string; pincode: string; site_id: string | null; site_label: string | null;
+  delivery_fee: number; total: number; items: { name_en: string; name_hi: string; unit: string; qty: number; rate: number; amount: number }[];
 };

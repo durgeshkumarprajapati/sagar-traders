@@ -25,6 +25,9 @@ export const dateOnly = (iso: string, l: Locale = "en") =>
 /** Today's date in India as YYYY-MM-DD. */
 export const todayIST = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now);
 
+/** The first day a supplier can deliver on, by their normal delivery time. The same rule as place_order() in the database. */
+export const firstDay = (normalHours: number, now = Date.now()) => todayIST(new Date(now + normalHours * 36e5));
+
 export const DECIMAL_UNITS = ["kg", "tonne", "quintal", "cft", "brass", "sqft", "litre", "metre"];
 export const UNITS = ["bag", "piece", "kg", "tonne", "quintal", "cft", "brass", "sqft", "litre", "bucket", "truck", "bundle", "metre"];
 

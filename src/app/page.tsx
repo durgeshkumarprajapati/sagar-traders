@@ -34,6 +34,10 @@ export default async function Home() {
           {hits.length ? <><RateBoard hits={hits} t={t} l={l} /><Link href="/search" className="btn mt-4">{t("see_all_materials")}</Link></> : <Empty text={t("no_materials_yet")} />}
         </section>
       </div>
+      <section className="mt-10 grid gap-4 md:grid-cols-2">
+        <div className="panel flex flex-col items-start"><h2>{t("calc_title")}</h2><p className="mt-1 mb-4 max-w-[46ch] flex-1">{t("calc_card")}</p><Link href="/calculator" className="btn">{t("calc_open")}</Link></div>
+        <div className="panel flex flex-col items-start"><h2>{t("bulk_title")}</h2><p className="mt-1 mb-4 max-w-[46ch] flex-1">{t("bulk_card")}</p><Link href="/bulk" className="btn">{t("bulk_ask")}</Link></div>
+      </section>
       <section className="mt-10 grid gap-6 border-t border-line pt-7 md:grid-cols-3">
         <div><h3>{t("why_compare")}</h3><p className="mt-1">{t("why_compare_text")}</p></div>
         <div><h3>{t("why_pay")}</h3><p className="mt-1">{t("why_pay_text", { p: s.cod_min_percent })}</p></div>

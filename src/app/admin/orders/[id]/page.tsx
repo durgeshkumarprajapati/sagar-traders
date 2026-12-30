@@ -1,6 +1,7 @@
 import { refund, resendInvoice } from "@/app/actions/orders";
 import { ActionButton } from "@/components/form";
 import { OrderMoves } from "@/components/order-moves";
+import { Problems } from "@/components/problems";
 import { Proofs } from "@/components/proofs";
 import { AutoRefresh } from "@/components/shell";
 import { Delivery, Items, Notice, Page, PaymentsPanel, Status, Timeline, Trip, Urgent, waited } from "@/components/ui";
@@ -10,7 +11,7 @@ import { env, live } from "@/lib/env";
 import { money, waLink } from "@/lib/format";
 import { pick, translator, type T } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
-import { loadOrder } from "@/lib/orders";
+import { loadOrder, problemsOf } from "@/lib/orders";
 import { Reassign } from "./reassign";
 
 const Talk = ({ who, name, phone, text, t, main }: { who: string; name: string; phone: string; text: string; t: T; main?: boolean }) => (
@@ -24,6 +25,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
   await requireRole("admin");
   const { t, l } = await getT();
   const { o, items, events, payments, proofs } = await loadOrder(id, null);
+  const problems = await problemsOf(id);
   const pending = await run<{ id: string; rzp_refund_id: string | null }[]>(db().from("refunds").select("id,rzp_refund_id").eq("order_id", id).eq("status", "pending"));
   const link = `${env.appUrl}/api/invoice/${o.invoice_token}`, stuck = pending.some((r) => !r.rzp_refund_id);
   const stopped = o.status === "placed" || o.status === "rejected", canMove = ["placed", "accepted", "rejected"].includes(o.status) && o.refunded === 0, moves = events.filter((e) => e.status === "reassigned");
@@ -47,6 +49,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             </div>
           </section>}
           {stopped && canMove && <Reassign o={o} items={items} t={t} l={l} />}
+          <Problems list={problems} t={t} l={l} view="admin" />
           <Items o={o} items={items} t={t} l={l} view="admin" /><PaymentsPanel o={o} payments={payments} t={t} l={l} admin /><Proofs orderId={o.id} proofs={proofs} canAdd={["dispatched", "delivered"].includes(o.status)} t={t} l={l} />
         </div>
         <div className="space-y-6">
@@ -59,7 +62,7 @@ export default async function AdminOrder({ params }: PageProps<"/admin/orders/[i
             <a className="btn w-full" target="_blank" rel="noreferrer" href={waLink(o.supplier_phone, msg("en", o.supplier_name))}>{t("wa_to_supplier")}</a></section>}
           {canMove && !stopped && <Reassign o={o} items={items} t={t} l={l} />}
           <Trip o={o} t={t} />
-          <Delivery o={o} t={t} contact />
+          <Delivery o={o} t={t} l={l} contact />
           <section className="panel"><h2>{t("supplier")}</h2><p className="mt-1 text-lg font-bold">{o.supplier_name}</p><p className="num"><a className="link" href={`tel:+91${o.supplier_phone}`}>+91 {o.supplier_phone}</a></p></section>
           <section className="panel"><h2 className="mb-4">{t("progress")}</h2><Timeline o={o} events={events} t={t} l={l} />{moves.map((m) => <p key={m.id} className="mt-3">{t("moved_note", { note: m.note })}</p>)}</section>
         </div>
