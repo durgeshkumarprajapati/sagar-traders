@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.sagartraders.app",
+      "sha256_cert_fingerprints": [
+        "1B:42:93:0F:A8:D8:BC:E6:FD:C4:1F:99:91:81:E6:A4:71:EE:57:33:5E:87:C5:40:77:1E:9B:72:FD:0D:02:FC"
+      ]
+    }
+  }
+]
