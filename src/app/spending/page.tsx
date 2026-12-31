@@ -6,6 +6,7 @@ import { Bars, Tile } from "@/components/dashboard-parts";
 import { PeriodFilter, periodText } from "@/components/period-filter";
 import { Empty, Page } from "@/components/ui";
 import { requireRole } from "@/lib/auth";
+import { offDelivery } from "@/lib/deals";
 import { dateOnly, money, qtyText, todayIST } from "@/lib/format";
 import { pick, unitFor } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
@@ -20,7 +21,7 @@ export default async function Spending({ searchParams }: PageProps<"/spending">)
   const { from, to, today } = readPeriod(sp, addDays(todayIST(), -364)), site = typeof sp.site === "string" ? sp.site : "";
   const { sites, orders } = await loadSpending(me.id, from, to, site), chosen = sites.find(([k]) => k === site);
   const query = (o: Record<string, string | number> = {}) => new URLSearchParams(Object.entries({ from, to, ...(chosen && { site }), ...o }).filter(([k]) => k !== "page").map(([k, v]) => [k, String(v)])).toString();
-  const total = orders.reduce((n, o) => n + o.total, 0), carriage = orders.reduce((n, o) => n + o.delivery_fee, 0);
+  const total = orders.reduce((n, o) => n + o.total, 0), carriage = orders.reduce((n, o) => n + o.delivery_fee - offDelivery(o.offer_code, o.discount), 0);
   const lines = orders.flatMap((o) => o.items), materials = sumBy(lines, (i) => `${i.name_en}|${i.unit}`, (i) => i.amount), places = sumBy(orders, siteKey, (o) => o.total);
   // Every month in the period, including the ones with nothing.
   const start = from && orders.length && from > orders.at(-1)!.day ? from : (orders.at(-1)?.day ?? to), months = new Map<string, number>();

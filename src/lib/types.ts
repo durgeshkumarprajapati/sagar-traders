@@ -11,6 +11,8 @@ export type Settings = {
   address_en: string; address_hi: string; about_en: string; about_hi: string; gstin: string; pan: string; map_url: string;
   hours_en: string; hours_hi: string; service_area_en: string; service_area_hi: string; map_pin: string;
   cod_min_percent: number; gateway_fee_bp: number; orders_open: boolean;
+  offer_first_on: boolean; offer_first_max: number; offer_big_on: boolean; offer_big_min: number; offer_big_max: number; offer_loyal_on: boolean; offer_loyal_orders: number;
+  offer_loyal_min: number; offer_loyal_off: number; offer_keep_percent: number; offers_until: string | null;
 };
 export type Pincode = { pincode: string; area_name: string; area_name_hi: string; is_active: boolean };
 export type Proof = { id: string; kind: "photo" | "slip"; created_at: string };
@@ -40,6 +42,9 @@ export type Supplier = {
   bank_name: string; bank_account: string; bank_ifsc: string; delivery_fee: number; offers_urgent: boolean; urgent_fee: number;
   normal_hours: number; urgent_hours: number; is_active: boolean; paused_at: string | null;
 };
+export type OfferCode = "first" | "big" | "loyal";
+/** What an order would get. note: "held" when an unpaid order has the offer, "none" when these materials leave no room for it. more: how much more material earns more_off. */
+export type Deal = { code: "" | OfferCode; amount: number; note: "" | "held" | "none"; more: number; more_off: number };
 export type Slot = "" | "morning" | "afternoon" | "evening";
 export type Site = { id: string; label: string; contact_name: string; contact_phone: string; address: string; landmark: string; pincode: string };
 export type SupplierNumbers = {
@@ -51,7 +56,7 @@ export type OrderRow = {
   id: string; order_no: string; customer_id: string; supplier_id: string; status: OrderStatus; payment_mode: "full" | "cod";
   delivery_type: "normal" | "urgent"; items_total: number; supplier_total: number; commission_total: number; delivery_fee: number; supplier_delivery_fee: number;
   vehicle_no: string; driver_name: string; driver_phone: string; reviewed: boolean;
-  total: number; pay_now: number; paid: number; refunded: number; cash_with_supplier: number; refund_due: number;
+  discount: number; offer_code: "" | OfferCode; total: number; pay_now: number; paid: number; refunded: number; cash_with_supplier: number; refund_due: number;
   contact_name: string; contact_phone: string; address: string; landmark: string; pincode: string; note: string; buyer_gstin: string;
   delivery_code: string; code_attempts: number; cancel_reason: string; settlement_id: string | null;
   created_at: string; placed_at: string | null; delivered_at: string | null;
@@ -82,7 +87,7 @@ export type InvoiceSnapshot = {
   customer: { name: string; phone: string; address: string; landmark: string; pincode: string; gstin: string };
   order_no: string; ordered_at: string; delivered_at: string;
   items: { name: string; brand: string; unit: string; hsn: string; gst_rate: number; qty: number; price: number; total: number }[];
-  items_total: number; delivery_fee: number; total: number; paid_online: number; paid_cash: number;
+  items_total: number; delivery_fee: number; discount?: number; offer?: "" | OfferCode; total: number; paid_online: number; paid_cash: number;
 };
 export type ActionResult = { ok: true; message?: string; redirect?: string; data?: unknown } | { ok: false; error: string; fields?: Record<string, string> };
 type ReportSums = { orders: number; value: number; delivered: number; commission: number; fee: number };
@@ -118,5 +123,5 @@ export type Problem = {
 };
 export type Spent = {
   id: string; order_no: string; day: string; supplier_name: string; supplier_name_hi: string; address: string; pincode: string; site_id: string | null; site_label: string | null;
-  delivery_fee: number; total: number; items: { name_en: string; name_hi: string; unit: string; qty: number; rate: number; amount: number }[];
+  delivery_fee: number; discount: number; offer_code: "" | OfferCode; total: number; items: { name_en: string; name_hi: string; unit: string; qty: number; rate: number; amount: number }[];
 };

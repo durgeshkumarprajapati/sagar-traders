@@ -4,13 +4,14 @@ import { z } from "zod";
 import { assertRole, getProfile } from "@/lib/auth";
 import { AppError, db, rpc, run } from "@/lib/db";
 import { f, limit, parse, safe } from "@/lib/action";
+import { cleanPhone } from "@/lib/format";
 import { getT } from "@/lib/locale";
 import { checkoutSignatureOk, confirmPayment, openPayment, refundOrder } from "@/lib/razorpay";
 import { notifyOrder } from "@/lib/notify";
 import { savedInvoice } from "@/lib/invoice-store";
 import { storePhoto } from "@/lib/photo";
 import { sendInvoice } from "@/lib/whatsapp";
-import type { ActionResult, PublicOffer } from "@/lib/types";
+import type { ActionResult, Deal, PublicOffer } from "@/lib/types";
 
 export async function getOffers(ids: string[]): Promise<PublicOffer[]> {
   const ok = z.array(z.uuid()).max(100).safeParse(ids);
@@ -45,7 +46,7 @@ export type Checkout = Awaited<ReturnType<typeof openPayment>>;
 const orderSchema = z.object({
   supplier_id: z.uuid(),
   items: z.array(z.object({ offer_id: z.uuid(), qty: z.number().positive() })).min(1).max(50),
-  expected_total: z.number().int().positive(),
+  expected_total: z.number().int().positive(), expected_discount: z.number().int().nonnegative().optional(),
   idempotency_key: z.uuid(),
   payment_mode: z.enum(["full", "cod"], "v_choose"),
   delivery_type: z.enum(["normal", "urgent"], "v_choose"),
@@ -55,6 +56,13 @@ const orderSchema = z.object({
   deliver_on: z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/, "v_day").default(""), deliver_slot: z.enum(["", "morning", "afternoon", "evening"], "v_choose").default(""),
   quote_id: z.uuid().optional(), site_id: z.uuid().optional(),
 });
+
+/** The offer this order would get, for checkout. place_order() works it out again, so this is never trusted for the price. */
+export async function previewOffer(input: Record<string, unknown>): Promise<Deal> {
+  const me = await assertRole("customer"), str = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 300) : "");
+  const v = orderSchema.pick({ supplier_id: true, items: true, delivery_type: true }).parse(input);
+  return rpc<Deal>("preview_offer", { p_customer: me.id, p: { ...v, contact_phone: cleanPhone(str(input.contact_phone)) ?? "", address: str(input.address), pincode: str(input.pincode) } });
+}
 
 export async function placeOrder(input: Record<string, unknown>): Promise<ActionResult> {
   return safe(async () => {

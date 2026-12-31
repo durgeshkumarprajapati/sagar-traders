@@ -9,6 +9,7 @@ import { TopLine } from "@/components/instant";
 import { InstallBanner, RegisterWorker } from "@/components/pwa";
 import { ReadOpened } from "./notifications/mark";
 import { getProfile } from "@/lib/auth";
+import { liveDeals } from "@/lib/deals";
 import { env } from "@/lib/env";
 import { enWords } from "@/i18n/client-en";
 import { hiWords } from "@/i18n/client-hi";
@@ -56,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     <Link className="link py-2" href="/about">{t("nav_about")}</Link><Link className="link py-2" href={supplier ? "/supplier/rates" : "/search"}>{t("nav_materials")}</Link>{!supplier && <Link className="link py-2" href="/calculator">{t("calc_title")}</Link>}<Link className="link py-2" href="/legal/terms">{t("legal_terms")}</Link>
                   </nav>
                   <nav className="flex flex-col items-start" aria-label={t("policies")}>
-                    <Link className="link py-2" href="/legal/refunds">{t("legal_refunds")}</Link><Link className="link py-2" href="/legal/delivery">{t("legal_delivery")}</Link><Link className="link py-2" href="/legal/privacy">{t("legal_privacy")}</Link>
+                    <Link className="link py-2" href="/legal/refunds">{t("legal_refunds")}</Link><Link className="link py-2" href="/legal/delivery">{t("legal_delivery")}</Link>{!supplier && liveDeals(s, t).length > 0 && <Link className="link py-2" href="/legal/offers">{t("legal_offers")}</Link>}<Link className="link py-2" href="/legal/privacy">{t("legal_privacy")}</Link>
                   </nav>
                 </div>
               </footer>

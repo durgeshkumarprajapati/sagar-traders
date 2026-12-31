@@ -34,7 +34,7 @@ export function PageBones() {
     : p === "/material/[id]" ? <><B c="mb-4 h-6 w-3/5" /><div className="space-y-3"><Many n={3}><Panel /></Many></div></>
     : /^\/((admin|supplier)\/)?orders\/\[id\]$|^\/(checkout|bulk)\/|^\/cart$/.test(p) ? <DetailBones />
     : /dashboard$|^\/spending$|^\/admin\/reports$/.test(p) ? <><FilterBones /><DashBones /></>
-    : /^\/(login|signup|forgot|account)$|\/new$|^\/admin\/(settings|materials\/\[id\]|suppliers\/\[id\])$/.test(p) ? <FormBones />
+    : /^\/(login|signup|forgot|account)$|\/new$|^\/admin\/(settings|offers|materials\/\[id\]|suppliers\/\[id\])$/.test(p) ? <FormBones />
     : p === "/calculator" ? <div className="grid gap-6 lg:grid-cols-[22rem_1fr]"><Panel n={5} /><div className="space-y-3"><Panel /><Panel /></div></div>
     : /^\/(about|legal\/.+)$/.test(p) ? <Panel n={9} />
     : p === "/admin/orders" ? <><B c="mb-4 h-12 w-full" /><RowBones /></> : <RowBones />;

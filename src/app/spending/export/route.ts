@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const head = (...k: Key[]): Cell[] => k.map((x) => ({ bold: t(x) }));
   const lines: Cell[][] = orders.flatMap((o) => {
     const start: Cell[] = [{ date: o.day }, o.day.slice(0, 7), siteName(o), o.order_no, pick(l, o.supplier_name, o.supplier_name_hi)];
-    return [...o.items.map((i): Cell[] => [...start, pick(l, i.name_en, i.name_hi), Number(i.qty), t(`u_${i.unit}` as Key), { money: i.rate }, { money: i.amount }]), ...(o.delivery_fee ? [[...start, t("delivery"), null, null, null, { money: o.delivery_fee }] as Cell[]] : [])];
+    return [...o.items.map((i): Cell[] => [...start, pick(l, i.name_en, i.name_hi), Number(i.qty), t(`u_${i.unit}` as Key), { money: i.rate }, { money: i.amount }]), ...(o.delivery_fee ? [[...start, t("delivery"), null, null, null, { money: o.delivery_fee }] as Cell[]] : []), ...(o.discount ? [[...start, t(`off_${o.offer_code || "loyal"}` as Key), null, null, null, { money: -o.discount }] as Cell[]] : [])];
   });
   const bySite = sumBy(orders, (o) => `${siteName(o)}|${o.day.slice(0, 7)}`, (o) => o.total).sort((a, b) => a.key.localeCompare(b.key)), byMaterial = sumBy(orders.flatMap((o) => o.items), (i) => `${i.name_en}|${i.unit}`, (i) => i.amount);
   const file = xlsx([

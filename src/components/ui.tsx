@@ -110,6 +110,7 @@ export function Items({ o, items, t, l, view }: { o: OrderRow; items: OrderItem[
       <div className="mt-2 border-t-2 border-white pt-2">
         <Row k={t("material_total")} v={sup ? o.supplier_total : o.items_total} />
         <Row k={t(o.delivery_type === "urgent" ? "delivery_urgent" : "delivery_normal")} v={sup ? o.supplier_delivery_fee : o.delivery_fee} />
+        {!sup && o.discount > 0 && <Row k={t(`off_${o.offer_code || "loyal"}` as Key)} v={-o.discount} />}
         <Row k={t(sup ? "you_receive" : "total")} v={sup ? o.supplier_total + o.supplier_delivery_fee : o.total} big />
         {view === "admin" && <><Row k={t("supplier_gets")} v={o.supplier_total + o.supplier_delivery_fee} /><Row k={t("our_commission")} v={o.commission_total} /></>}
       </div>

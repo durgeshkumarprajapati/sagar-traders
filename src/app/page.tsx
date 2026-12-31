@@ -8,6 +8,7 @@ import { MaterialArt } from "@/components/icons";
 import { Empty } from "@/components/ui";
 import { getProfile, homeFor } from "@/lib/auth";
 import { db, rpc } from "@/lib/db";
+import { liveDeals } from "@/lib/deals";
 import { dateOnly } from "@/lib/format";
 import { pick } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
@@ -20,6 +21,11 @@ export default async function Home() {
     db().from("public_offers").select("*").eq("in_stock", true).order("updated_at", { ascending: false }).limit(200)]);
   if (me && me.role !== "customer") redirect(homeFor(me.role));
   const slides = pickSlides((offers.data as PublicOffer[] | null) ?? []);
+  let deals = liveDeals(s, t);
+  if (me && deals.length) { // someone who has ordered before is not offered the first-order one
+    const before = await db().from("orders").select("id").eq("customer_id", me.id).not("status", "in", "(cancelled,pending_payment)").limit(1);
+    if (before.data?.length) deals = deals.filter((d) => d.code !== "first");
+  }
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
       {me && <RatePrompt customerId={me.id} t={t} l={l} />}
@@ -30,6 +36,11 @@ export default async function Home() {
           <SearchBox t={t} voice />
         </section>
         {slides.length > 0 && <Showcase slides={slides} signedIn={!!me} />}
+        {deals.length > 0 && <section className="min-w-0 rounded-md border-2 border-white p-4 sm:p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2>{t("deals_title")}</h2><Link href="/legal/offers" className="link py-1 font-semibold">{t("deals_see_terms")}</Link></div>
+          <ul className="mt-2 grid gap-x-8 gap-y-3 md:grid-cols-3">{deals.map((d) => <li key={d.code}><b className="block text-lg leading-snug">{d.title}</b>{d.text}</li>)}</ul>
+          <p className="mt-3">{t("deals_exact")}</p>
+        </section>}
         <section className={slides.length ? "" : "lg:col-start-1"}>
           <h2 className="mb-3">{t("home_kinds")}</h2>
           <ul className="grid grid-cols-3 gap-2">

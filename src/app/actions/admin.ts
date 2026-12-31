@@ -131,6 +131,21 @@ export async function saveSettings(fd: FormData): Promise<ActionResult> {
   });
 }
 
+export async function saveOffers(fd: FormData): Promise<ActionResult> {
+  return safe(async () => {
+    await assertRole("admin");
+    const v = parse(z.object({
+      offer_first_on: f.check, offer_first_max: f.rupees(1000).refine((n) => n <= 10000000, "v_number_range"),
+      offer_big_on: f.check, offer_big_min: f.rupees(100000), offer_big_max: f.rupees(1000).refine((n) => n <= 10000000, "v_number_range"),
+      offer_loyal_on: f.check, offer_loyal_orders: f.int(1, 100), offer_loyal_min: f.rupees(), offer_loyal_off: f.rupees(1000).refine((n) => n <= 10000000, "v_number_range"),
+      offer_keep_percent: f.int(0, 100), offers_until: z.preprocess((x) => String(x ?? "").trim() || null, z.iso.date("v_day").nullable()),
+    }), fd);
+    await run(db().from("settings").update(v).eq("id", 1));
+    updateTag(SHOP);
+    return saved();
+  });
+}
+
 export async function setReviewHidden(id: string, hidden: boolean): Promise<ActionResult> {
   return safe(async () => { await assertRole("admin"); await run(db().from("reviews").update({ is_hidden: !!hidden }).eq("id", z.uuid().parse(id))); return saved(); });
 }

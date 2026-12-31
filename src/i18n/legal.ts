@@ -1,7 +1,7 @@
 import type { Locale } from "@/lib/types";
 
-/** Policy pages. {name}, {percent} and {phone} are filled from Settings. Have a lawyer read these before launch. */
-export type LegalSlug = "terms" | "refunds" | "delivery" | "privacy";
+/** Policy pages. {name}, {percent}, {phone} and {until} are filled from Settings. Have a lawyer read these before launch. */
+export type LegalSlug = "terms" | "refunds" | "delivery" | "privacy" | "offers";
 type Doc = Record<Locale, [heading: string, body: string][]>;
 
 export const legal: Record<LegalSlug, Doc> = {
@@ -91,6 +91,30 @@ export const legal: Record<LegalSlug, Doc> = {
       ["कितने समय तक रखते हैं", "ऑर्डर और बिल का रिकॉर्ड टैक्स कानून के अनुसार ज़रूरी समय तक रखते हैं। सूचनाएँ 90 दिन बाद मिटा दी जाती हैं।"],
       ["कुकी", "कुकी सिर्फ़ आपको साइन इन रखने और भाषा याद रखने के लिए हैं। कार्ट आपके अपने फ़ोन में रहती है।"],
       ["आपके विकल्प", "आप ऐप में नाम ठीक कर सकते हैं और नोटिफिकेशन कभी भी बंद कर सकते हैं। अपनी जानकारी की कॉपी पाने, उसे ठीक कराने या खाता हटवाने के लिए {phone} पर कॉल करें।"],
+    ],
+  },
+  offers: {
+    en: [
+      ["How much you save", "Checkout shows the exact amount before you pay. It depends on the material, the quantity and the supplier, so it can be less than the highest amount shown here. Some materials have no offer."],
+      ["One offer on each order", "You do not need a code. If more than one offer fits your order, you get the one that saves you the most. Offers cannot be added together, exchanged for cash or passed to someone else. They do not apply to orders at a bulk rate."],
+      ["What delivery offers cover", "They cover the supplier's normal delivery charge only. If you choose urgent delivery, you pay the extra charge for it."],
+      ["First order", "Each client, mobile number and site address can have the first-order offer once."],
+      ["Orders you have not paid for", "An unpaid order keeps its offer. To use the offer on another order, cancel the unpaid one. Unpaid orders are cancelled after 24 hours."],
+      ["Cancelling, refusals and returns", "We refund what you paid, which is the price after the discount. If your order is cancelled before delivery, you can use the offer again while it is running."],
+      ["Fair use", "We may refuse an offer, or cancel and refund an order, if the details are false or if the same person uses several accounts to get an offer again."],
+      ["Changes", "{until} We may change or stop an offer at any time. An order you have already paid for keeps its discount."],
+      ["Questions", "Call {phone}. Our Terms and conditions also apply."],
+    ],
+    hi: [
+      ["आप कितना बचाते हैं", "सही रकम भुगतान से पहले चेकआउट पर दिखती है। यह सामग्री, मात्रा और सप्लायर पर निर्भर है, इसलिए यहाँ लिखी अधिकतम रकम से कम हो सकती है। कुछ सामग्री पर ऑफ़र नहीं है।"],
+      ["एक ऑर्डर पर एक ऑफ़र", "किसी कोड की ज़रूरत नहीं है। एक से ज़्यादा ऑफ़र लागू हों तो सबसे ज़्यादा बचत वाला मिलता है। ऑफ़र जोड़े नहीं जा सकते, उनके बदले नकद नहीं मिलता और किसी और को नहीं दिए जा सकते। बल्क रेट वाले ऑर्डर पर ऑफ़र नहीं मिलता।"],
+      ["डिलीवरी ऑफ़र में क्या शामिल है", "सिर्फ़ सप्लायर का सामान्य डिलीवरी चार्ज। अर्जेंट डिलीवरी चुनने पर उसका अतिरिक्त चार्ज आपको देना होगा।"],
+      ["पहला ऑर्डर", "पहले ऑर्डर का ऑफ़र हर ग्राहक, मोबाइल नंबर और साइट के पते पर एक ही बार मिलता है।"],
+      ["जिन ऑर्डर का भुगतान नहीं हुआ", "बिना भुगतान वाले ऑर्डर पर ऑफ़र रुका रहता है। दूसरे ऑर्डर पर ऑफ़र लेने के लिए उसे कैंसिल करें। बिना भुगतान वाले ऑर्डर 24 घंटे बाद कैंसिल हो जाते हैं।"],
+      ["कैंसिल, मनाही और वापसी", "आपने जितना भुगतान किया, यानी छूट के बाद की रकम, वही वापस होती है। डिलीवरी से पहले ऑर्डर कैंसिल हो जाए तो ऑफ़र चालू रहने तक आप उसे फिर ले सकते हैं।"],
+      ["सही इस्तेमाल", "जानकारी झूठी हो या एक ही व्यक्ति दोबारा ऑफ़र लेने के लिए कई खाते बनाए, तो हम ऑफ़र देने से मना कर सकते हैं या ऑर्डर कैंसिल करके पैसा वापस कर सकते हैं।"],
+      ["बदलाव", "{until} हम कोई भी ऑफ़र कभी भी बदल या बंद कर सकते हैं। जिस ऑर्डर का भुगतान हो चुका है, उसकी छूट बनी रहती है।"],
+      ["सवाल", "{phone} पर कॉल करें। हमारे नियम और शर्तें भी लागू हैं।"],
     ],
   },
 };

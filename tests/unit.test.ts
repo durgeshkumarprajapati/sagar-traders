@@ -44,6 +44,12 @@ it("splits GST so that tax and taxable value add back to the total", () => {
   expect(parts.reduce((n, p) => n + p.taxable + p.cgst + p.sgst, 0)).toBe(snap.total);
   expect(parts.map((p) => p.rate)).toEqual([5, 18]);
 });
+it("takes a discount off the tax as well", () => {
+  for (const [offer, discount] of [["first", 5000], ["loyal", 12345]] as const) {
+    const s = { ...snap, delivery_fee: 30000, discount, offer, total: snap.items_total + 30000 - discount };
+    expect(taxSplit(s).reduce((n, p) => n + p.taxable + p.cgst + p.sgst, 0)).toBe(s.total);
+  }
+});
 it("makes a PDF, including Hindi names and long orders", async () => {
   const pdf = await invoicePdf("ST/2026-27/0001", "2026-12-29T09:00:00Z", { ...snap, items: Array.from({ length: 50 }, () => snap.items[0]) });
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");

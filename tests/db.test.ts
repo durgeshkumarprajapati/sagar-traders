@@ -373,6 +373,79 @@ describe.skipIf(!url)("database rules", () => {
     await expect(one("select add_review($1,$2,5,'')", [open, client])).rejects.toThrow("REVIEW_NOT_ALLOWED");
     expect((await one<{ c: number }>("select count(*)::int c from reviews")).c).toBe(1);
   });
+  describe("offers", () => {
+    let shop: string, sand: string, thin: string, k = 0;
+    type D = { code: string; amount: number; note: string; more: number; more_off: number };
+    const fresh = () => user("customer", `91000000${String(10 + ++k)}`);
+    // sand 50 + 5 a unit, delivery 600 (urgent 300 more)
+    const ask = (qty: number, over: object = {}) => ({ supplier_id: shop, items: [{ offer_id: sand, qty }], delivery_type: "normal", contact_phone: `92000000${String(10 + k)}`, address: `Plot ${k}, Offer road`, pincode: "492001", ...over });
+    const deal = async (who: string, qty: number, over: object = {}) => (await one<{ d: D }>("select preview_offer($1,$2) d", [who, ask(qty, over)])).d;
+    const buy = async (who: string, qty: number, over: Record<string, unknown> = {}) => {
+      const d = await deal(who, qty, over), gross = (over.gross as number) ?? qty * 5500 + 60000;
+      return place({ ...ask(qty, over), payment_mode: "full", pay_now: 0, expected_total: gross - d.amount, expected_discount: d.amount, ...over }, who);
+    };
+    beforeAll(async () => {
+      shop = (await one<{ id: string }>("insert into suppliers (name, phone, delivery_fee, urgent_fee, offers_urgent) values ('Offer shop','9000000055',60000,30000,true) returning id")).id;
+      const add = async (rate: number, comm: number, unit: string) => (await one<{ id: string }>("insert into offers (supplier_id, material_id, supplier_rate, commission, min_qty) select $1, id, $2, $3, 1 from materials where name_en like $4 returning id", [shop, rate, comm, unit])).id;
+      sand = await add(5000, 500, "River sand%"); thin = await add(28500, 100, "UltraTech%");
+    });
+    it("takes the first-order offer out of the commission only", async () => {
+      const c = await fresh(), d = await deal(c, 200); // goods 11,000, commission 1,000, total 11,600, fee 273.76: room is 75% of 726.24
+      expect(d).toMatchObject({ code: "first", amount: 50000 });
+      expect((await deal(c, 100)).amount).toBe(Math.floor((50000 - Math.ceil(610000 * 0.0236)) * 0.75 / 100) * 100); // a smaller order: less than the highest amount
+      const o = await order(await buy(c, 200));
+      expect(o).toMatchObject({ total: 1110000, supplier_total: 1000000, commission_total: 50000, offer_code: "first" }); expect(Number(o.supplier_delivery_fee)).toBe(60000);
+    });
+    it("gives nothing where the commission does not cover the payment fee", async () => {
+      expect(await deal(await fresh(), 40, { items: [{ offer_id: thin, qty: 40 }] })).toMatchObject({ code: "", amount: 0, note: "none" });
+    });
+    it("gives the first-order offer once to a client, a phone number and an address", async () => {
+      const c = await fresh(), mine = ask(200), id = await buy(c, 200);
+      expect((await deal(c, 200)).note).toBe("held"); await move(id, c, "cancelled"); expect((await deal(c, 200)).code).toBe("first");
+      const again = await buy(c, 200); await pay(again); expect(await deal(c, 200)).toMatchObject({ code: "", amount: 0, note: "" });
+      const d = await fresh(); expect((await deal(d, 200)).code).toBe("first");
+      expect((await deal(d, 200, { contact_phone: mine.contact_phone })).code).toBe(""); expect((await deal(d, 200, { address: mine.address.toUpperCase().replace(",", " -") })).code).toBe("");
+    });
+    it("does not give one offer to two orders sent at the same moment", async () => {
+      const c = await fresh(), amount = (await deal(c, 200)).amount, b = { ...ask(200), payment_mode: "full", pay_now: 0, expected_total: 1160000 - amount, expected_discount: amount };
+      expect(amount).toBe(50000); const r = await Promise.allSettled([1, 2, 3, 4, 5].map(() => place(b, c)));
+      expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1); for (const x of r) if (x.status === "rejected") expect(String(x.reason)).toContain("OFFER_CHANGED");
+    });
+    it("covers normal delivery on a large order, not the extra for urgent", async () => {
+      const c = await fresh(); await pay(await buy(c, 200));
+      expect(await deal(c, 700)).toMatchObject({ code: "", more: 5000000 - 700 * 5500, more_off: 60000 });
+      expect(await deal(c, 910)).toMatchObject({ code: "big", amount: 60000 });
+      const o = await order(await buy(c, 910, { delivery_type: "urgent", gross: 910 * 5500 + 90000 })); expect(o.total).toBe(910 * 5500 + 30000);
+    });
+    it("gives the regular client offer once, after five delivered orders in the month", async () => {
+      const c = await fresh(), done = async () => { const id = await buy(c, 200); await pay(id); await pool.query("update orders set status='delivered', delivered_at=now() where id=$1", [id]); };
+      for (let i = 0; i < 4; i++) await done(); expect((await deal(c, 200)).code).toBe("");
+      await done(); expect(await deal(c, 200)).toMatchObject({ code: "loyal", amount: 20000 }); await done(); expect((await deal(c, 200)).code).toBe("");
+    });
+    it("keeps the discount and the full supplier amount through payment, invoice and refund", async () => {
+      const c = await fresh(), id = await buy(c, 200); await pay(id); expect(await order(id)).toMatchObject({ paid: 1110000, refund_due: 0, status: "placed" });
+      await move(id, admin, "accepted"); await move(id, admin, "dispatched"); await move(id, admin, "delivered");
+      expect((await one<{ s: object }>("select snapshot s from invoices where order_id=$1", [id])).s).toMatchObject({ total: 1110000, discount: 50000, offer: "first", delivery_fee: 60000, paid_online: 1110000 });
+      const e = await fresh(), gone = await buy(e, 200); await pay(gone); await move(gone, e, "cancelled"); expect((await order(gone)).refund_due).toBe(1110000);
+    });
+    it("refuses a made-up discount, and charges an older app version the normal price", async () => {
+      const c = await fresh(), b = { ...ask(200), payment_mode: "full", pay_now: 0 };
+      await expect(place({ ...b, expected_total: 1160000 - 90000, expected_discount: 90000 }, c)).rejects.toThrow("OFFER_CHANGED");
+      expect((await order(await place({ ...b, expected_total: 1160000 }, c))).total).toBe(1160000);
+    });
+    it("stops with the switch and after the last day", async () => {
+      const c = await fresh();
+      await pool.query("update settings set offers_until=(now() at time zone 'Asia/Kolkata')::date - 1"); expect((await deal(c, 200)).amount).toBe(0);
+      await pool.query("update settings set offers_until=null, offer_first_on=false"); expect((await deal(c, 200)).amount).toBe(0); await pool.query("update settings set offer_first_on=true");
+    });
+    it("never leaves less than our share after the payment fee, whatever the rates and amounts", async () => {
+      const bad = await one<{ n: number; given: number }>(`select count(*) filter (where d.amount > 0 and d.amount > (x.c - ceil(x.t * 0.0236)) * 0.75)::int n, count(*) filter (where d.amount > 0)::int given from
+        (select g, f, c, g + f as t from (select (1000 + random() * 20000000)::bigint g, (random() * 300000)::bigint f, (random() * 600000)::bigint c from generate_series(1, 5000)) r) x
+        cross join lateral (select (order_offer($1, x.g, x.f, x.c, x.t, '9299999999', 'Nowhere at all 1', '492001')->>'amount')::bigint amount) d`, [await fresh()]);
+      expect(bad.n).toBe(0); expect(bad.given).toBeGreaterThan(500);
+      expect((await one<{ n: number }>("select count(*)::int n from orders where offer_code <> '' and commission_total < ceil((total + discount) * 0.0236)")).n).toBe(0);
+    });
+  });
   it("gives browsers no access to any table, view or function", async () => {
     const t = (await pool.query("select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','v') and (has_table_privilege('anon',c.oid,'select,insert,update,delete') or has_table_privilege('authenticated',c.oid,'select,insert,update,delete'))")).rows;
     const f = (await pool.query("select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute'))")).rows;

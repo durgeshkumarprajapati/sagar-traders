@@ -1,6 +1,7 @@
 import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { offDelivery } from "./deals";
 import { dateOnly, money, qtyText } from "./format";
 import { translator, unitFor } from "./i18n";
 import type { InvoiceSnapshot } from "./types";
@@ -16,8 +17,13 @@ const isDeva = (s: string) => /[\u0900-\u097F\u20B9]/.test(s);
 export function taxSplit(s: InvoiceSnapshot) {
   const map = new Map<number, number>();
   const add = (rate: number, amt: number) => amt && map.set(rate, (map.get(rate) ?? 0) + amt);
-  for (const i of s.items) add(Number(i.gst_rate), i.total);
-  add(18, s.delivery_fee);
+  const off = s.discount ?? 0, carriage = s.delivery_fee - offDelivery(s.offer, off);
+  let left = off - offDelivery(s.offer, off), sum = s.items_total + carriage;
+  // A discount on the whole order lowers every line in the same proportion, so the tax is worked out on what the client really pays.
+  for (const [rate, gross] of [...s.items.map((i) => [Number(i.gst_rate), i.total]), [18, carriage]]) {
+    const cut = sum > 0 ? Math.round((left * gross) / sum) : 0;
+    add(rate, gross - cut); left -= cut; sum -= gross;
+  }
   return [...map].sort((a, b) => a[0] - b[0]).map(([rate, gross]) => {
     const taxable = Math.round((gross * 100) / (100 + rate));
     const cgst = Math.floor((gross - taxable) / 2);
@@ -98,6 +104,7 @@ export function invoicePdf(no: string, issued: string, s: InvoiceSnapshot): Prom
   const top = y;
   total("Material total", s.items_total);
   if (s.delivery_fee) total("Delivery", s.delivery_fee);
+  if (s.discount) total(offDelivery(s.offer, s.discount) ? "Offer on delivery" : "Discount", -s.discount);
   total("Total", s.total, true);
   if (s.paid_online) total("Paid online", s.paid_online);
   if (s.paid_cash) total("Paid in cash", s.paid_cash);

@@ -47,7 +47,7 @@ function ThemeSwitch({ dark: first }: { dark: boolean }) {
 const TABS: Record<"admin" | "supplier", [string, Key][]> = {
   // The first eight are used every day and stay in one row on a computer. The rest go under "More".
   admin: [["/admin", "nav_today"], ["/admin/dashboard", "nav_dashboard"], ["/admin/orders", "nav_orders"], ["/admin/settlements", "nav_settle"], ["/admin/reports", "nav_reports"], ["/admin/requests", "nav_requests"], ["/admin/bulk", "nav_bulk"], ["/admin/problems", "nav_problems"],
-    ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/searches", "nav_searches"], ["/admin/settings", "nav_settings"]],
+    ["/admin/suppliers", "nav_suppliers"], ["/admin/materials", "nav_materials"], ["/admin/areas", "nav_areas"], ["/admin/customers", "nav_customers"], ["/admin/reviews", "nav_reviews"], ["/admin/searches", "nav_searches"], ["/admin/offers", "nav_offers"], ["/admin/settings", "nav_settings"]],
   supplier: [["/supplier", "nav_orders"], ["/supplier/dashboard", "nav_dashboard"], ["/supplier/rates", "nav_rates"], ["/supplier/bulk", "nav_bulk"], ["/supplier/payouts", "nav_payouts"], ["/about", "nav_about"]],
 };
 
