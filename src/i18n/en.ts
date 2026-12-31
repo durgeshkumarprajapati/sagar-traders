@@ -56,12 +56,12 @@ export const en = {
   footer_line: "Building material from Raipur suppliers, ordered in one place.",
   legal_terms: "Terms and conditions",
   legal_refunds: "Cancellation and refunds",
-  legal_delivery: "Delivery policy",
+  legal_delivery: "Delivery and return policy",
   legal_privacy: "Privacy policy",
   on_about_page: "the number on our About us page",
   // Home and search
-  home_title: "See every supplier's rate before you buy",
-  home_text: "Search a material, compare Raipur suppliers side by side, and order it to your site.",
+  home_title: "Order at the rate that suits you, from the supplier you choose",
+  home_text: "Get your building and hardware material in 1 to 2 hours.",
   search_label: "Search building materials",
   search_hint: "Cement, sariya, sand",
   todays_rates: "Today's rates",
@@ -1176,4 +1176,12 @@ export const en = {
   setup_mail: "Add the email (SMTP) settings, so people can reset a forgotten password themselves.",
   err_MAIL_NOT_SENT: "We could not send the email. Try again in a few minutes, or call Sagar Traders.",
   err_NO_EMAIL_SAVED: "This account has no email saved. Call Sagar Traders and they will set a new password for you.",
+  // Products on the home page
+  home_kinds: "What do you need?",
+  show_title: "Order from our suppliers",
+  show_by: "from {name}",
+  show_order: "Order now",
+  show_order_name: "Order {name} from {supplier}",
+  show_back: "Previous",
+  show_next: "Next",
 };

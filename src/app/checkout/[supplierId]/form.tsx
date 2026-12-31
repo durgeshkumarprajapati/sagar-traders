@@ -132,7 +132,7 @@ export function CheckoutForm({ supplierId, percent, pincodes, sites, open, last,
         </dl>
         {pickDay && day && <p className="mt-3 font-semibold">{t("deliver_on", { d: deliverText({ deliver_on: day, deliver_slot: slot }, t, l) })}</p>}
         <Submit className="btn btn-main mt-4 w-full text-lg">{t("pay_amount", { a: money(payNow) })}</Submit>
-        <p className="mt-3">{t("agree_line")} <Link href="/legal/terms" className="link">{t("legal_terms")}</Link>, <Link href="/legal/refunds" className="link">{t("legal_refunds")}</Link>.</p>
+        <p className="mt-3">{t("agree_line")} <Link href="/legal/terms" className="link">{t("legal_terms")}</Link>, <Link href="/legal/refunds" className="link">{t("legal_refunds")}</Link>, <Link href="/legal/delivery" className="link">{t("legal_delivery")}</Link>.</p>
       </aside>
     </ActionForm>
   );

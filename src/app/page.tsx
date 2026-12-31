@@ -2,29 +2,37 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RateBoard } from "@/components/rate-board";
 import { SearchBox } from "@/components/search-box";
+import { Showcase } from "@/components/showcase";
 import { RatePrompt } from "@/components/rate-prompt";
 import { MaterialArt } from "@/components/icons";
 import { Empty } from "@/components/ui";
 import { getProfile, homeFor } from "@/lib/auth";
-import { rpc } from "@/lib/db";
+import { db, rpc } from "@/lib/db";
 import { dateOnly } from "@/lib/format";
 import { pick } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
 import { getCategories, getSettings } from "@/lib/settings";
-import type { MaterialHit } from "@/lib/types";
+import { pickSlides } from "@/lib/showcase";
+import type { MaterialHit, PublicOffer } from "@/lib/types";
 
 export default async function Home() {
-  const [me, { t, l }, hits, cats, s] = await Promise.all([getProfile(), getT(), rpc<MaterialHit[]>("search_materials", { p_query: "", p_limit: 8 }), getCategories(), getSettings()]);
+  const [me, { t, l }, hits, cats, s, offers] = await Promise.all([getProfile(), getT(), rpc<MaterialHit[]>("search_materials", { p_query: "", p_limit: 8 }), getCategories(), getSettings(),
+    db().from("public_offers").select("*").eq("in_stock", true).order("updated_at", { ascending: false }).limit(200)]);
   if (me && me.role !== "customer") redirect(homeFor(me.role));
+  const slides = pickSlides((offers.data as PublicOffer[] | null) ?? []);
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
       {me && <RatePrompt customerId={me.id} t={t} l={l} />}
       <div className="grid gap-8 lg:grid-cols-[5fr_6fr] lg:gap-12">
-        <section>
-          <h1 className="max-w-[16ch]">{t("home_title")}</h1>
+        <section className={`min-w-0 ${slides.length ? "lg:self-center" : ""}`}>
+          <h1 className="max-w-[18ch]">{t("home_title")}</h1>
           <p className="mt-3 mb-5 max-w-[46ch] text-lg">{t("home_text")}</p>
           <SearchBox t={t} voice />
-          <ul className="mt-6 grid grid-cols-3 gap-2">
+        </section>
+        {slides.length > 0 && <Showcase slides={slides} signedIn={!!me} />}
+        <section className={slides.length ? "" : "lg:col-start-1"}>
+          <h2 className="mb-3">{t("home_kinds")}</h2>
+          <ul className="grid grid-cols-3 gap-2">
             {cats.map((c) => <li key={c.id}><Link href={`/search?c=${c.slug}`} className="flex h-full flex-col items-center gap-1 rounded-md bg-board p-2.5 text-center leading-tight font-semibold hover:bg-lift"><MaterialArt slug={c.slug} className="size-11 bg-transparent" />{pick(l, c.name_en, c.name_hi)}</Link></li>)}
           </ul>
         </section>

@@ -56,6 +56,11 @@ export const legal: Record<LegalSlug, Doc> = {
       ["Delays", "Traffic, rain, truck entry timings and road closures can delay a delivery. If your order is late, call the supplier or us."],
       ["At the site", "Someone must be at the site to receive the material. The road must be wide enough for the vehicle. The delivery charge covers bringing the material to the site by road. Carrying it to upper floors is not included."],
       ["Delivery code", "Your order page shows a 4-digit code. Give it to the driver only after checking the material and paying any cash due."],
+      ["Returns: wrong, damaged or short material", "Check the material before you give the delivery code. If something is wrong, tell the driver and call us at once. If you find it later, open the order in the app within 24 hours of delivery, tap \"Report a problem\" and add photos, or call {phone}. Keep the material as it is until we reply."],
+      ["What happens next", "We check your report with the supplier and reply on your order page. Then we arrange a replacement, the missing quantity or a refund. If the mistake was the supplier's, you do not pay for taking the material back or for bringing the replacement."],
+      ["If you ordered too much or changed your mind", "Correct material is not normally taken back after delivery. If it is unopened and unused, call {phone} and we will ask the supplier. If the supplier agrees, you may have to pay for the transport back."],
+      ["What cannot be returned", "Opened bags, and material that has been cut, mixed or used, cannot be returned. Small differences in colour, grade or size between batches are normal and are not a defect."],
+      ["Refund for a return", "Refunds go back to the UPI ID, card or account you paid from. After we send a refund, banks usually take 5 to 7 working days. For cancelling an order before delivery, see Cancellation and refunds."],
     ],
     hi: [
       ["हम कहाँ डिलीवर करते हैं", "सिर्फ़ रायपुर के उन पिन कोड पर जो हमारे बारे में पेज पर दिए हैं।"],
@@ -63,6 +68,11 @@ export const legal: Record<LegalSlug, Doc> = {
       ["देरी", "ट्रैफ़िक, बारिश, ट्रक के प्रवेश का समय और बंद रास्तों से देरी हो सकती है। ऑर्डर लेट हो तो सप्लायर या हमें कॉल करें।"],
       ["साइट पर", "सामग्री लेने के लिए साइट पर कोई होना चाहिए। रास्ता गाड़ी के लिए चौड़ा होना चाहिए। डिलीवरी चार्ज सड़क से साइट तक सामग्री लाने का है। ऊपर की मंज़िल तक ले जाना शामिल नहीं है।"],
       ["डिलीवरी कोड", "ऑर्डर पेज पर 4 अंकों का कोड दिखता है। सामग्री जाँचने और बाकी नकद देने के बाद ही ड्राइवर को बताएँ।"],
+      ["वापसी: गलत, खराब या कम सामग्री", "डिलीवरी कोड देने से पहले सामग्री जाँच लें। कुछ गलत हो तो ड्राइवर को बताएँ और हमें तुरंत कॉल करें। बाद में पता चले तो डिलीवरी के 24 घंटे के अंदर ऐप में ऑर्डर खोलें, \"शिकायत करें\" दबाएँ और फ़ोटो लगाएँ, या {phone} पर कॉल करें। हमारे जवाब तक सामग्री को वैसा ही रखें।"],
+      ["इसके बाद क्या होगा", "हम सप्लायर के साथ आपकी शिकायत जाँचते हैं और आपके ऑर्डर पेज पर जवाब देते हैं। फिर हम सामग्री बदलवाते हैं, कम मात्रा पूरी कराते हैं या पैसा वापस करते हैं। गलती सप्लायर की हो तो सामग्री वापस ले जाने या बदली हुई सामग्री लाने का खर्च आपको नहीं देना होगा।"],
+      ["ज़्यादा मँगा लिया या मन बदल गया", "सही सामग्री डिलीवरी के बाद आम तौर पर वापस नहीं ली जाती। सामग्री खुली या इस्तेमाल की हुई न हो तो {phone} पर कॉल करें, हम सप्लायर से पूछेंगे। सप्लायर मान जाए तो वापस ले जाने का भाड़ा आपको देना पड़ सकता है।"],
+      ["क्या वापस नहीं होगा", "खुली बोरी और कटी, मिलाई या इस्तेमाल की गई सामग्री वापस नहीं होगी। अलग-अलग लॉट में रंग, ग्रेड या साइज़ का थोड़ा फ़र्क सामान्य है, इसे खराबी नहीं माना जाएगा।"],
+      ["वापसी का पैसा", "पैसा उसी UPI ID, कार्ड या खाते में वापस जाता है जिससे आपने भुगतान किया था। भेजने के बाद बैंक को आम तौर पर 5 से 7 कामकाजी दिन लगते हैं। डिलीवरी से पहले ऑर्डर कैंसिल करने के लिए \"कैंसिल और रिफंड\" देखें।"],
     ],
   },
   privacy: {

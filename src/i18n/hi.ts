@@ -58,12 +58,12 @@ export const hi: Record<keyof typeof en, string> = {
   footer_line: "रायपुर के सप्लायर की निर्माण सामग्री, एक ही जगह से ऑर्डर करें।",
   legal_terms: "नियम और शर्तें",
   legal_refunds: "कैंसिल और रिफंड",
-  legal_delivery: "डिलीवरी नीति",
+  legal_delivery: "डिलीवरी और वापसी नीति",
   legal_privacy: "गोपनीयता नीति",
   on_about_page: "हमारे बारे में पेज पर दिए नंबर",
   // Home and search
-  home_title: "खरीदने से पहले हर सप्लायर का रेट देखें",
-  home_text: "सामग्री खोजें, रायपुर के सप्लायर के रेट मिलाएँ और साइट पर मँगवाएँ।",
+  home_title: "अपनी पसंद के रेट पर, अपने चुने सप्लायर से मँगवाएँ",
+  home_text: "बिल्डिंग और हार्डवेयर का सामान 1 से 2 घंटे में पाएँ।",
   search_label: "निर्माण सामग्री खोजें",
   search_hint: "सीमेंट, सरिया, रेत",
   todays_rates: "आज के रेट",
@@ -1178,4 +1178,12 @@ export const hi: Record<keyof typeof en, string> = {
   setup_mail: "ईमेल (SMTP) की सेटिंग जोड़ें, ताकि लोग भूला हुआ पासवर्ड खुद बदल सकें।",
   err_MAIL_NOT_SENT: "ईमेल नहीं भेजा जा सका। कुछ मिनट बाद फिर कोशिश करें, या सागर ट्रेडर्स को कॉल करें।",
   err_NO_EMAIL_SAVED: "इस खाते में ईमेल सेव नहीं है। सागर ट्रेडर्स को कॉल करें, वे नया पासवर्ड रख देंगे।",
+  // Products on the home page
+  home_kinds: "क्या चाहिए?",
+  show_title: "हमारे सप्लायर से मँगवाएँ",
+  show_by: "{name} से",
+  show_order: "अभी ऑर्डर करें",
+  show_order_name: "{supplier} से {name} ऑर्डर करें",
+  show_back: "पिछला",
+  show_next: "अगला",
 };

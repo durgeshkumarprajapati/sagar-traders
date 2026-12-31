@@ -28,7 +28,8 @@ export function Results({ wait, children }: { wait: React.ReactNode; children: R
     document.addEventListener("submit", submit, true);
     return () => { document.removeEventListener("click", click, true); document.removeEventListener("submit", submit, true); };
   }, [router]);
-  return busy ? wait : children;
+  // The old results stay on the page, only hidden. Taking them out while someone presses Back broke the page.
+  return <>{busy && wait}<div hidden={busy}>{children}</div></>;
 }
 
 /** A thin line at the top from the tap until the next page shows, for when the network is slow. */

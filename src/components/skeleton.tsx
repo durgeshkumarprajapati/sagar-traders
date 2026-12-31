@@ -29,7 +29,7 @@ export const Bones = ({ kind }: { kind: "board" | "rows" | "dash" }) => <Said>{k
 /** The shape of the page being opened, chosen by its address. */
 export function PageBones() {
   const path = usePathname(), p = path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "[id]");
-  if (p === "/") return <Said><div className="mx-auto max-w-6xl px-4 py-6 md:py-10"><div className="grid gap-8 lg:grid-cols-[5fr_6fr] lg:gap-12"><div><B c="h-20 w-4/5" /><B c="mt-5 mb-6 h-14 w-full" /><div className="grid grid-cols-3 gap-2"><Many n={9}><B c="h-22 w-full" /></Many></div></div><div><B c="mb-3 h-8 w-1/2" /><BoardBones n={8} /></div></div></div></Said>;
+  if (p === "/") return <Said><div className="mx-auto max-w-6xl px-4 py-6 md:py-10"><div className="grid gap-8 lg:grid-cols-[5fr_6fr] lg:gap-12"><div><B c="h-28 w-4/5" /><B c="mt-5 h-14 w-full" /></div><div className="min-w-0"><B c="mb-3 h-11 w-1/2" /><div className="flex gap-3 overflow-hidden"><Many n={3}><B c="h-96 w-68" /></Many></div></div><div><B c="mb-3 h-8 w-1/2" /><div className="grid grid-cols-3 gap-2"><Many n={9}><B c="h-22 w-full" /></Many></div></div><div><B c="mb-3 h-8 w-1/2" /><BoardBones n={8} /></div></div></div></Said>;
   const body = p === "/search" ? <><SearchBones /><BoardBones /></>
     : p === "/material/[id]" ? <><B c="mb-4 h-6 w-3/5" /><div className="space-y-3"><Many n={3}><Panel /></Many></div></>
     : /^\/((admin|supplier)\/)?orders\/\[id\]$|^\/(checkout|bulk)\/|^\/cart$/.test(p) ? <DetailBones />
