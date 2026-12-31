@@ -16,6 +16,7 @@
   --color-board: #114b39;   /* rate boards, panels */
   --color-deep: #062a1f;    /* buttons, header */
   --color-lift: #1c6b52;    /* selected, hover */
+  --color-deal: #157a59;    /* offer tickets: the brightest green, used nowhere else */
   --color-line: #4f8f77;    /* rules */
   --color-mark: #8fe3b8;    /* chart marks; every value is also written in white */
   --color-edge: #8fbfab;    /* outline of boxes people type in */
@@ -31,6 +32,7 @@ html[data-theme="dark"] {
   --color-board: #171d1a;
   --color-deep: #050706;
   --color-lift: #1d4a39;
+  --color-deal: #17694e;
   --color-line: #587267;
   --color-edge: #6f8c80;
 }
@@ -64,7 +66,14 @@ html[data-theme="dark"] {
   .input[aria-invalid="true"] { border-color: var(--color-warn); border-width: 2px; }
   .panel { background: var(--color-board); border-radius: var(--radius-md); padding: 1.1rem; }
   .rows > * + * { border-top: 1px solid var(--color-line); }
-  .show-row { scrollbar-width: none; } .show-row::-webkit-scrollbar { display: none; }
+  .show-row, .ticket-row { scrollbar-width: none; } .show-row::-webkit-scrollbar, .ticket-row::-webkit-scrollbar { display: none; }
+  /* An offer that looks like a coupon: the amount on a tear-off end, with a notch cut at each end of the dashed line. */
+  .ticket { --stub: 8.75rem; display: grid; grid-template-columns: var(--stub) 1fr; background: var(--color-deal); border-radius: 10px;
+    mask: radial-gradient(circle 9px at var(--stub) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at var(--stub) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+  .ticket > * + * { border-left: 2px dashed #fff; margin: 14px 0; }
+  @media (max-width: 359px) { .ticket { --stub: 7.25rem; } }
+  @media (min-width: 1024px) { .ticket { --stub: 13rem; } }
+  a:hover > .ticket { filter: brightness(1.12); }
   .hi-word { font-family: "Anek Word", var(--font-sans); }
   .bone { border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--color-lift) 30%, var(--color-line) 50%, var(--color-lift) 70%); background-size: 300% 100%; opacity: .5; animation: bone 1.4s linear infinite; }
   .top-line { position: fixed; inset: 0 0 auto; z-index: 60; height: 3px; background: #fff; transform-origin: left; animation: top-line 8s cubic-bezier(.1, .7, .1, 1) .15s both; }

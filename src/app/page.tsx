@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RateBoard } from "@/components/rate-board";
+import { Deals } from "@/components/deals";
 import { SearchBox } from "@/components/search-box";
 import { Showcase } from "@/components/showcase";
 import { RatePrompt } from "@/components/rate-prompt";
@@ -21,26 +22,18 @@ export default async function Home() {
     db().from("public_offers").select("*").eq("in_stock", true).order("updated_at", { ascending: false }).limit(200)]);
   if (me && me.role !== "customer") redirect(homeFor(me.role));
   const slides = pickSlides((offers.data as PublicOffer[] | null) ?? []);
-  let deals = liveDeals(s, t);
-  if (me && deals.length) { // someone who has ordered before is not offered the first-order one
-    const before = await db().from("orders").select("id").eq("customer_id", me.id).not("status", "in", "(cancelled,pending_payment)").limit(1);
-    if (before.data?.length) deals = deals.filter((d) => d.code !== "first");
-  }
+  const deals = liveDeals(s, t);
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
       {me && <RatePrompt customerId={me.id} t={t} l={l} />}
       <div className="grid gap-8 lg:grid-cols-[5fr_6fr] lg:gap-12">
-        <section className={`min-w-0 ${slides.length ? "lg:self-center" : ""}`}>
+        <section className={`min-w-0 lg:col-start-1 lg:row-start-1 ${slides.length ? "lg:self-center" : ""}`}>
           <h1 className="max-w-[18ch]">{t("home_title")}</h1>
           <p className="mt-3 mb-5 max-w-[46ch] text-lg">{t("home_text")}</p>
           <SearchBox t={t} voice />
         </section>
-        {slides.length > 0 && <Showcase slides={slides} signedIn={!!me} />}
-        {deals.length > 0 && <section className="min-w-0 rounded-md border-2 border-white p-4 sm:p-5 lg:col-span-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4"><h2>{t("deals_title")}</h2><Link href="/legal/offers" className="link py-1 font-semibold">{t("deals_see_terms")}</Link></div>
-          <ul className="mt-2 grid gap-x-8 gap-y-3 md:grid-cols-3">{deals.map((d) => <li key={d.code}><b className="block text-lg leading-snug">{d.title}</b>{d.text}</li>)}</ul>
-          <p className="mt-3">{t("deals_exact")}</p>
-        </section>}
+        {deals.length > 0 && <Deals deals={deals} />}
+        {slides.length > 0 && <div className="min-w-0 lg:col-start-2 lg:row-start-1"><Showcase slides={slides} signedIn={!!me} /></div>}
         <section className={slides.length ? "" : "lg:col-start-1"}>
           <h2 className="mb-3">{t("home_kinds")}</h2>
           <ul className="grid grid-cols-3 gap-2">
